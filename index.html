@@ -2232,7 +2232,8 @@ V.set = { render(m, nav){
   const box2 = el('<div class="card" style="padding:4px 14px"></div>');
   const exp = el('<button class="item"><div class="m"><b>Export backup</b><span>Everything as a JSON file</span></div><div class="go">↓</div></button>');
   exp.onclick=()=>{
-    const blob = new Blob([JSON.stringify(S)], {type:'application/json'});
+    // Kanji Master en N4 words hebben een eigen opslag en gaan mee onder `km`.
+    const blob = new Blob([JSON.stringify(Object.assign({}, S, {km: kmVoorBackup()}))], {type:'application/json'});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
     a.download='oboeru-backup-'+new Date().toISOString().slice(0,10)+'.json'; a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
@@ -2245,7 +2246,8 @@ V.set = { render(m, nav){
       r.onload=()=>{ try{ const d=JSON.parse(r.result);
           if(!d.cards||!d.notes) throw 0;
           if(!confirm('Replace everything with this backup?')) return;
-          S=d; load(); S=d; save(true); pasToe(); melding('Backup restored'); ga('home');
+          const km = d.km; delete d.km;
+          S=d; load(); S=d; save(true); pasToe(); kmUitBackup(km); melding('Backup restored'); ga('home');
         }catch(e){ melding("I couldn't read that file"); } };
       r.readAsText(f.files[0]); };
     f.click();
@@ -2332,6 +2334,15 @@ function kmLoad(){
 function kmSave(){
   const s = JSON.stringify(KM);
   try{ localStorage.setItem(KM_KEY, s); }catch(e){ kmMem = JSON.parse(s); }
+}
+// De link en de code van de sheet blijven op het apparaat zelf: een back-up kan zo gedeeld
+// worden, en een tweede apparaat gaat niet ongevraagd levels naar de sheet sturen.
+function kmVoorBackup(){ const d = Object.assign({}, KM); delete d.url; delete d.token; return d; }
+// Back-ups van vóór deze versie hebben geen `km`; dan blijven de levels hier staan.
+function kmUitBackup(d){
+  if(!d || !d.it) return;
+  KM = Object.assign(kmBlank(), d, {url: KM.url, token: KM.token});
+  kmSave();
 }
 // De lijsten: wat de sheet de laatste keer gaf, anders wat er bij het bouwen in zat.
 const kmLijst = tab => (KM.sheet && KM.sheet[tab] && KM.sheet[tab].length) ? KM.sheet[tab] : (KMD[tab] || []);
