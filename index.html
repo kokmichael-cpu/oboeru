@@ -241,6 +241,94 @@ textarea{resize:vertical;min-height:120px;font-family:ui-monospace,Menlo,monospa
 .kmdoel{color:var(--shu);font-weight:700;border-bottom:2px solid var(--shu-soft)}
 .kmen{margin-top:10px;font-size:12px;font-weight:650;color:var(--muted);background:#F3EFE8;border-radius:9px;padding:6px 12px}
 .kmentx{margin-top:10px;font-size:13.5px;color:var(--muted);text-align:center;line-height:1.45}
+/* ================= TABLET (iPad mini: 744 × 1133 en 1133 × 744) =================
+   Alles hieronder geldt alleen op een scherm waarvan de korte kant minstens 600px is.
+   De telefoon houdt zijn eigen opmaak. */
+.wblok{display:contents}
+#pad{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media(min-width:600px) and (min-height:600px){
+  #phone{top:var(--vtop,0px);transform:none;max-width:none;height:var(--vh,100%);border:0;border-radius:0;box-shadow:none}
+  #nav{padding-left:28px;padding-right:28px;min-height:56px}
+  #nav .t{font-size:19px}#nav .r{font-size:15px}#nav .x{font-size:24px;min-width:32px;text-align:left}
+  #main{padding:0 28px max(20px,env(safe-area-inset-bottom))}
+  #main.wvak{display:grid;gap:0 28px;grid-auto-rows:max-content;align-content:start;justify-content:center}
+  #main.wvak rect{stroke:none}
+  #main.wvak line[stroke="#F4F0E8"]{stroke:#E4DCCF;stroke-width:.6}
+  #main.wvak #pad [stroke-width="3.6"]{stroke-width:2.9}
+  #main.wvak .wblok{display:block;min-width:0}
+  #main.wvak .rvtop{grid-column:1/-1;grid-row:1}
+  #main.wvak .rvtop .c{font-size:14px}
+  #main.wvak .padwrap{width:var(--pad);padding:0;border-radius:18px;overflow:hidden;align-self:start}
+  #main.wvak .sbar{margin:0;padding:10px 14px 12px}
+  #main.wvak .wkop .bet{font-size:30px!important;line-height:1.2}
+  #main.wvak .wkop .lez{font-size:20px!important;margin-top:4px}
+  #main.wvak .toast{font-size:16px;padding:13px 16px;margin-top:12px;min-height:50px}
+  #main.wvak .btn.sm{font-size:16px;padding:14px;border-radius:14px}
+  #main.wvak .grades{margin-top:12px}
+  #main.wvak .kmlv{font-size:12px;padding:3px 9px}
+}
+/* staand: één kolom */
+@media(min-width:600px) and (min-height:600px) and (orientation:portrait){
+  #main.wvak{grid-template-columns:var(--pad)}
+  #main.wvak .wkop{margin:6px 0 14px}
+  #main.wvak{--pad:min(calc(100vw - 120px),calc(var(--vh,100vh) - 620px))}
+}
+/* liggend: tekst links, schrijven rechts, zodat je hand de tekst niet bedekt */
+@media(min-width:600px) and (min-height:600px) and (orientation:landscape){
+  #main.wvak{grid-template-columns:minmax(0,340px) var(--pad);grid-template-rows:max-content max-content 1fr;
+    --pad:min(calc(100vw - 424px),calc(var(--vh,100vh) - 150px))}
+  #main.wvak .wkop{grid-column:1;grid-row:2;text-align:left;margin-top:14px}
+  #main.wvak .wkop>div{text-align:left!important}
+  #main.wvak .padwrap{grid-column:2;grid-row:2/4}
+  #main.wvak .wonder{grid-column:1;grid-row:3}
+}
+/* woorden uit de eigen lijst met een gat op de plek van de kanji */
+.woorden{display:none}
+@media(min-width:600px) and (min-height:600px){ .woorden{display:block;margin-top:16px} }
+.woorden .lbl{font-size:12px}
+.woorden .wr{display:flex;align-items:baseline;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.woorden .wr:last-child{border:0}
+.woorden .ww{font-size:24px;min-width:104px}.woorden .gat{color:var(--shu)}
+.woorden .wl{font-size:16px;color:var(--muted);min-width:92px}.woorden .we{font-size:15px}
+
+/* de overige schermen: lijsten vergroot en gecentreerd, kaarten met grotere letters.
+   Kaarten krijgen geen zoom, want pasIn() en onthul() rekenen in gewone pixels. */
+@media(min-width:600px) and (min-height:600px){
+  #main:not(.noscroll){padding-left:calc((100% - 660px)/2);padding-right:calc((100% - 660px)/2)}
+  #main:not(.noscroll)>*{zoom:1.2}
+  #main.noscroll:not(.wvak){--sz:1.5;padding-left:calc((100% - 680px)/2);padding-right:calc((100% - 680px)/2)}
+  #main.noscroll .rvtop .c{font-size:14px}
+  .qc{padding:24px 28px}
+  .qc .dir,.qc .kmlv{font-size:12px}
+  .qc .fnt,.qc .mut,.qc .rom,.zin .ze,.brij .br{font-size:15px!important}
+  .kmen,.kmentx,.brij .bm{font-size:16px}
+  .qc .pill{font-size:13px}.qc .pill.jp{font-size:18px!important;padding:5px 12px!important}
+  #main.noscroll:not(.wvak) .btn{font-size:17px;padding:15px}
+  .grades{gap:9px}.grades button{padding:13px 4px 12px;border-radius:14px}
+  .grades b{font-size:16px}.grades span{font-size:12.5px}
+  .qc.kkaart .zin img{max-width:460px}
+  #tabs{padding:9px calc((100% - 660px)/2) max(9px,env(safe-area-inset-bottom))}
+  #tabs button{font-size:13px;min-height:46px}#tabs button .ic{font-size:21px;line-height:26px}
+  .toastfix{left:50%;right:auto;transform:translateX(-50%);bottom:96px;font-size:16px;padding:13px 20px}
+  .ladder .step{font-size:12px}
+}
+@media(min-width:600px) and (min-height:600px) and (orientation:landscape){
+  #main.wvak .ladder{justify-content:flex-start}
+  #main:not(.noscroll) .padwrap{max-width:340px;margin-left:auto;margin-right:auto}
+}
+/* liggend met het toetsenbord open blijft er weinig hoogte over: alles wat geen vraag of
+   invoer is krimpt of valt weg, zodat het invoervak in beeld blijft (klasse uit volgToetsenbord) */
+@media(min-width:600px) and (min-height:600px){
+  .laag #nav{min-height:40px;padding-top:4px;padding-bottom:2px}
+  .laag #main.noscroll:not(.wvak){--sz:1.1;padding-bottom:8px}
+  .laag .rvtop{padding-bottom:6px}
+  .laag .qc{padding:8px 20px}
+  .laag .qc .dir,.laag .qc .fnt{display:none}
+  .laag .qc .sp.boven{flex:0 1 0}
+  .laag .tybox{margin-top:8px}.laag .tybox input{padding:8px}
+  .laag .kmen,.laag .kmentx{margin-top:4px}
+  .laag #main.noscroll:not(.wvak) .btn{padding:10px;margin-top:8px!important}
+}
 </style>
 </head>
 <body>
@@ -1493,25 +1581,94 @@ V.kmean = { vol:true, render(m, nav, c){
       ${zinBlok(n)}</div>`), m, c);
 }};
 
+/* ---------------- pen en vinger ----------------
+   Eén plek voor alle tekenvlakken. Zodra er in deze sessie met een Pencil is geschreven
+   tellen vingers en handpalm op het vlak niet meer mee; zonder Pencil werkt de vinger
+   gewoon. Eén aanwijzer tegelijk: een tweede aanraking kan nooit in een streek belanden. */
+let penGezien = false;
+function penVak(pad, {mag, live, af, zweef}){
+  let id = null, soort = '', punten = null;
+  const plek = e => { const r=pad.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*109, (e.clientY-r.top)/r.height*109]; };
+  const los = () => { const i=id; id=null; punten=null; try{ if(i!==null && pad.hasPointerCapture(i)) pad.releasePointerCapture(i); }catch(_){} };
+  pad.addEventListener('touchstart', e=>e.preventDefault(), {passive:false});
+  pad.addEventListener('pointerdown', e=>{
+    const pen = e.pointerType==='pen';
+    if(pen) penGezien = true;
+    if(e.pointerType==='touch' && penGezien) return;          // handpalm of vinger naast de pen
+    if(id!==null){ if(!(pen && soort==='touch')) return; los(); }   // de palm lag er eerder dan de pen
+    if(e.button>0 || !mag()) return;
+    id = e.pointerId; soort = e.pointerType; punten = [plek(e)];
+    try{ pad.setPointerCapture(id); }catch(_){}
+    if(zweef) zweef(null);
+    live(punten);
+  });
+  pad.addEventListener('pointermove', e=>{
+    if(id===null){ if(zweef && e.pointerType==='pen' && !e.buttons) zweef(mag()?plek(e):null); return; }
+    if(e.pointerId!==id) return;
+    // de Pencil meet vaker dan het scherm ververst; de tussenpunten maken de lijn vloeiend
+    const alle = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (alle.length?alle:[e]).forEach(x=>{ const p=plek(x); if(afst(p,punten[punten.length-1])>0.35) punten.push(p); });
+    live(punten);
+  });
+  pad.addEventListener('pointerup', e=>{ if(e.pointerId!==id) return; const p=punten; los(); af(p); });
+  pad.addEventListener('pointercancel', e=>{ if(e.pointerId!==id) return; los(); live(null); });
+  pad.addEventListener('pointerleave', ()=>{ if(zweef) zweef(null); });
+}
+const puntRij = p => p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
+// De lijn die nu geschreven wordt, en het puntje waar de zwevende Pencil zou landen.
+// Tijdens het schrijven verandert alleen die ene lijn; de rest van het vlak blijft staan.
+function schrijfVak(pad, mag, keur){
+  let lijn = null, punt = null;
+  const svg = (soort, attr) => { const x=document.createElementNS(NS,soort); Object.entries(attr).forEach(([k,v])=>x.setAttribute(k,v)); pad.appendChild(x); return x; };
+  const weg = () => { if(lijn) lijn.remove(); lijn = null; };
+  penVak(pad, { mag,
+    live: p=>{
+      if(!p){ weg(); return; }
+      if(!lijn || !lijn.isConnected) lijn = svg('polyline', {fill:'none',stroke:'#1A1917','stroke-width':'3.6','stroke-linecap':'round','stroke-linejoin':'round',opacity:'.85'});
+      lijn.setAttribute('points', puntRij(p.length>1 ? p : [p[0],p[0]]));
+    },
+    af: p=>{ weg(); keur(p); },
+    zweef: p=>{
+      if(!p){ if(punt) punt.remove(); punt=null; return; }
+      if(!punt || !punt.isConnected) punt = svg('circle', {r:'1.8',fill:'#1A1917',opacity:'.28'});
+      punt.setAttribute('cx',p[0]); punt.setAttribute('cy',p[1]);
+    }
+  });
+}
+/* alleen op de tablet: woorden uit je eigen lijst waar deze kanji in zit, met een gat op zijn plek */
+function woordenBlok(c, ex){
+  const w = ['W4','W5'].flatMap(t=>kmLijst(t)).filter(r=>r[0] && r[0].includes(c)).slice(0,3);
+  // niet in de lijst van Kanji Master: dan de voorbeeldwoorden van de kaart zelf
+  if(!w.length) (ex||[]).filter(x=>x.w && x.w.includes(c)).slice(0,3).forEach(x=>w.push([x.w,x.r,x.e]));
+  if(!w.length) return el('<div></div>');
+  const k = el(`<div class="woorden"><div class="lbl">In your words</div>${w.map(r=>`<div class="wr">
+    <span class="ww jp">${esc(r[0]).split(c).join('<span class="gat">○</span>')}</span>
+    <span class="wl jp">${esc(r[1])}</span><span class="we">${esc(r[2])}</span></div>`).join('')}</div>`);
+  k.open = ()=>k.querySelectorAll('.gat').forEach(g=>g.textContent=c);
+  return k;
+}
+
 /* ---- kanji schrijven ---- */
 V.kwrite = { vol:true, render(m, nav, c){
-  sessieKop(nav, c, 'Kanji — writing'); m.className='noscroll'; balk(m);
+  sessieKop(nav, c, 'Kanji — writing'); m.className='noscroll wvak'; balk(m);
   const n = note(c.n), refs = refStreken(n.c);
   if(!refs){ beoordeel(c,2); return; }
-  let si=0, fouten=0, getekend=[], bezig=null, niveau=c.lvl||1, anim=false;
+  let si=0, fouten=0, getekend=[], niveau=c.lvl||1, anim=false;
 
-  m.appendChild(el(`<div style="text-align:center;margin-bottom:7px">
-    <div style="font-size:19px;font-weight:650;letter-spacing:-.015em">${esc((n.m||[]).slice(0,2).join(', '))}</div>
-    <div class="mut jp" style="font-size:12.5px">${esc((n.kun||[]).slice(0,2).concat((n.on||[]).slice(0,1)).join(' · '))}</div></div>`));
-  const lad = el('<div class="ladder"></div>'); m.appendChild(lad);
+  const kop = el('<div class="wblok wkop"></div>'); m.appendChild(kop);
+  kop.appendChild(el(`<div style="text-align:center;margin-bottom:7px">
+    <div class="bet" style="font-size:19px;font-weight:650;letter-spacing:-.015em">${esc((n.m||[]).slice(0,2).join(', '))}</div>
+    <div class="mut jp lez" style="font-size:12.5px">${esc((n.kun||[]).slice(0,2).concat((n.on||[]).slice(0,1)).join(' · '))}</div></div>`));
+  const lad = el('<div class="ladder"></div>'); kop.appendChild(lad);
   const wrap = el(`<div class="padwrap"><svg id="pad" viewBox="0 0 109 109"></svg><div class="sbar"></div></div>`);
   m.appendChild(wrap);
+  const onder = el('<div class="wblok wonder"></div>'), woorden = woordenBlok(n.c, n.ex); m.appendChild(onder);
   const toast = el('<div class="toast idle"><span class="ic">✎</span><div>Draw stroke 1.</div></div>');
-  m.appendChild(toast);
+  onder.appendChild(toast);
   const knoppen = el(`<div class="row" style="gap:7px;margin-top:9px">
     <button class="btn gh sm" style="flex:1">Start over</button>
     <button class="btn gh sm" style="flex:1">▶ Animation</button></div>`);
-  m.appendChild(knoppen);
+  onder.appendChild(knoppen); onder.appendChild(woorden);
   const pad = wrap.querySelector('#pad'), sbar = wrap.querySelector('.sbar');
 
   function zeg(cls, ic, html){ toast.className='toast '+cls; toast.innerHTML=`<span class="ic">${ic}</span><div>${html}</div>`; }
@@ -1532,22 +1689,13 @@ V.kwrite = { vol:true, render(m, nav, c){
       s+=`<circle cx="${a[0]}" cy="${a[1]}" r="6.4" fill="#C8483C"/>`;
       s+=`<text x="${a[0]}" y="${a[1]+2.6}" text-anchor="middle" font-size="7.4" fill="#fff" font-weight="700" font-family="-apple-system,sans-serif">${si+1}</text>`;
     }
-    if(bezig&&bezig.length>1) s+=`<polyline points="${bezig.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#1A1917" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
     pad.innerHTML=s;
     sbar.innerHTML = refs.map((_,i)=>`<i class="${i<si?'ok':''}"></i>`).join('');
     lad.innerHTML = ['Trace','Hint','Blind'].map((t,i)=>
       `<span class="step ${i+1===niveau?'on':(i+1<niveau?'done':'')}">${t}</span>`+
       (i<2?`<span class="dot ${i+1<niveau?'done':''}"></span>`:'')).join('');
   }
-  const lokaal = e => { const r=pad.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*109, (e.clientY-r.top)/r.height*109]; };
-  pad.addEventListener('pointerdown', e=>{ if(anim||si>=refs.length) return; pad.setPointerCapture(e.pointerId); bezig=[lokaal(e)]; teken(); });
-  pad.addEventListener('pointermove', e=>{ if(!bezig) return; const p=lokaal(e); if(afst(p,bezig[bezig.length-1])>0.7){ bezig.push(p); teken(); } });
-  pad.addEventListener('pointerup', e=>{
-    // vangnet: blijft de aanwijzer vastgehouden, dan slikt het tekenvlak de volgende tik op
-    try{ if(e && pad.hasPointerCapture && pad.hasPointerCapture(e.pointerId)) pad.releasePointerCapture(e.pointerId); }catch(_){}
-    if(!bezig) return; const ruw=bezig; bezig=null; keur(ruw); });
-  pad.addEventListener('pointercancel', ()=>{ bezig=null; teken(); });
-
+  schrijfVak(pad, ()=>!(anim||si>=refs.length), keur);
   function keur(ruw){
     const r = keurStreek(ruw, refs, si);
     if(r.stil){ teken(); return; }
@@ -1571,7 +1719,7 @@ V.kwrite = { vol:true, render(m, nav, c){
       : `<b>${n.c} done, ${fouten} ${fouten===1?'mistake':'mistakes'}.</b>`);
     teken();
     knoppen.remove();
-    gradeKnoppen(m, c);
+    gradeKnoppen(onder, c); toast.after(onder.querySelector('.grades')); if(woorden.open) woorden.open();
     const g=m.querySelector('.grades');
     [...g.children].forEach((b,i)=>{ if(i===grade) b.style.outline='2px solid currentColor'; });
   }
@@ -2280,6 +2428,7 @@ function volgToetsenbord(){
   const r = document.documentElement.style;
   const pas = ()=>{
     r.setProperty('--vh', vv.height + 'px');
+    document.documentElement.classList.toggle('laag', vv.height < 520);
     // iOS schuift het zichtbare venster omhoog om het invoerveld vrij te houden; zonder
     // deze verschuiving hangt het frame er scheef onder.
     r.setProperty('--vtop', Math.max(0, vv.offsetTop||0) + 'px');
@@ -2589,23 +2738,24 @@ V.kmKlaar = { render(m, nav, s){
 
 /* ---- Write: tekenen zonder voorbeeld; pas na een fout de plek van de volgende streek ---- */
 V.kmWrite = { vol:true, render(m, nav, v){
-  kmKop(nav, 'Write'); m.className='noscroll'; kmBalk(m);
+  kmKop(nav, 'Write'); m.className='noscroll wvak'; kmBalk(m);
   const it = v.item, refs = refStreken(it.c);
   if(!refs){ kmAntwoord(v, true); return kmVolgende(); }
-  let si=0, fouten=0, getekend=[], bezig=null, hint=false, anim=false, klaar=false;
+  let si=0, fouten=0, getekend=[], hint=false, anim=false, klaar=false;
   const lez = [it.kun, it.on].filter(x=>x && x!=='–').join(' · ');
-  m.appendChild(el(`<div style="text-align:center;margin-bottom:7px">
-    <div style="font-size:19px;font-weight:650;letter-spacing:-.015em">${esc(it.en)}</div>
-    <div class="mut jp" style="font-size:13px">${esc(lez)}</div>
-    <div style="margin-top:4px">${kmLvPill(it.key,'w')}${v.retry?' <span class="kmlv">retry</span>':''}</div></div>`));
+  m.appendChild(el(`<div class="wblok wkop"><div style="text-align:center;margin-bottom:7px">
+    <div class="bet" style="font-size:19px;font-weight:650;letter-spacing:-.015em">${esc(it.en)}</div>
+    <div class="mut jp lez" style="font-size:13px">${esc(lez)}</div>
+    <div style="margin-top:4px">${kmLvPill(it.key,'w')}${v.retry?' <span class="kmlv">retry</span>':''}</div></div></div>`));
   const wrap = el(`<div class="padwrap"><svg id="pad" viewBox="0 0 109 109"></svg><div class="sbar"></div></div>`);
   m.appendChild(wrap);
+  const onder = el('<div class="wblok wonder"></div>'), woorden = woordenBlok(it.c); m.appendChild(onder);
   const toast = el(`<div class="toast idle"><span class="ic">✎</span><div>Draw it — ${refs.length} strokes.</div></div>`);
-  m.appendChild(toast);
+  onder.appendChild(toast);
   const knoppen = el(`<div class="row" style="gap:7px;margin-top:9px">
     <button class="btn gh sm" style="flex:1">Start over</button>
     <button class="btn gh sm" style="flex:1">Show me</button></div>`);
-  m.appendChild(knoppen);
+  onder.appendChild(knoppen); onder.appendChild(woorden);
   const pad = wrap.querySelector('#pad'), sbar = wrap.querySelector('.sbar');
   const zeg = (cls, ic, html) => { toast.className='toast '+cls; toast.innerHTML=`<span class="ic">${ic}</span><div>${html}</div>`; };
   const flits = cls => { wrap.classList.remove('err','ok'); void wrap.offsetWidth; wrap.classList.add(cls); setTimeout(()=>wrap.classList.remove(cls),700); };
@@ -2626,17 +2776,10 @@ V.kmWrite = { vol:true, render(m, nav, v){
       s+=`<circle cx="${a[0]}" cy="${a[1]}" r="6.4" fill="#C8483C"/>`;
       s+=`<text x="${a[0]}" y="${a[1]+2.6}" text-anchor="middle" font-size="7.4" fill="#fff" font-weight="700" font-family="-apple-system,sans-serif">${si+1}</text>`;
     }
-    if(bezig&&bezig.length>1) s+=`<polyline points="${bezig.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#1A1917" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`;
     pad.innerHTML=s;
     sbar.innerHTML = refs.map((_,i)=>`<i class="${i<si?'ok':''}"></i>`).join('');
   }
-  const lokaal = e => { const r=pad.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*109, (e.clientY-r.top)/r.height*109]; };
-  pad.addEventListener('pointerdown', e=>{ if(anim||klaar) return; pad.setPointerCapture(e.pointerId); bezig=[lokaal(e)]; teken(); });
-  pad.addEventListener('pointermove', e=>{ if(!bezig) return; const p=lokaal(e); if(afst(p,bezig[bezig.length-1])>0.7){ bezig.push(p); teken(); } });
-  pad.addEventListener('pointerup', e=>{
-    try{ if(e && pad.hasPointerCapture && pad.hasPointerCapture(e.pointerId)) pad.releasePointerCapture(e.pointerId); }catch(_){}
-    if(!bezig) return; const ruw=bezig; bezig=null; keur(ruw); });
-  pad.addEventListener('pointercancel', ()=>{ bezig=null; teken(); });
+  schrijfVak(pad, ()=>!(anim||klaar), keur);
   function keur(ruw){
     const r = keurStreek(ruw, refs, si);
     if(r.stil){ teken(); return; }
@@ -2660,7 +2803,7 @@ V.kmWrite = { vol:true, render(m, nav, v){
       rij.appendChild(ok);
     }
     const nx = tik(el('<button class="btn sm" style="flex:1">Next</button>'), kmVolgende);
-    rij.appendChild(nx); m.appendChild(rij);
+    rij.appendChild(nx); toast.after(rij); if(woorden.open) woorden.open();
   }
   knoppen.children[0].onclick=()=>{ si=0; getekend=[]; hint=false; zeg('idle','✎','Starting over — stroke 1.'); teken(); };
   knoppen.children[1].onclick=()=>{
