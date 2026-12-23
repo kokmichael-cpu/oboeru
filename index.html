@@ -480,6 +480,7 @@ let saveT=null;
 function save(now){
   if(saveT) clearTimeout(saveT);
   const go = ()=>{ store(KEY, JSON.stringify(S)); saveT=null; };
+  syGewijzigd();
   if(now) go(); else saveT = setTimeout(go, 400);
 }
 function opslagWerkt(){
@@ -498,6 +499,7 @@ function nieuweKaart(noteId, kind){
 // grade: 0 nogmaals · 1 lastig · 2 goed · 3 makkelijk
 function plan(c, grade, now){
   now = now || Date.now();
+  c.u = now;                               // voor het samenvoegen met een ander apparaat
   if(!c.eerste) c.eerste = now;
   c.reps++;
   if(c.st==='new' || c.st==='lrn'){
@@ -1244,6 +1246,7 @@ function ga(naam, arg){
   V[naam].render(main, nav, arg);
   [...tabs.children].forEach(b=>b.classList.toggle('on', b.dataset.v===naam));
   main.scrollTop=0;
+  if(syVuil && !(V[naam]&&V[naam].vol)) syPlan(600);
 }
 function navBar(nav, {titel, links, rechts, terug}){
   if(terug) nav.appendChild(el(`<button class="x">${terug==='x'?'✕':'‹'}</button>`)).onclick=terug==='x'?()=>ga('home'):()=>history.back?ga('home'):ga('home');
@@ -2022,7 +2025,7 @@ function conjAntwoorden(item){
 function conjBoek(juist, item){
   const st = conjStaat(), k = item.w.w+'|'+item.v.id;
   st.stat[item.v.id] = st.stat[item.v.id] || {ja:0, nee:0};
-  st.stat[item.v.id][juist?'ja':'nee']++;
+  st.stat[item.v.id][juist?'ja':'nee']++; st.u = st.stat[item.v.id].u = Date.now();
   if(juist){ if(st.fout[k]) { st.fout[k]--; if(!st.fout[k]) delete st.fout[k]; } }
   else st.fout[k] = (st.fout[k]||0) + 2;
   save();
@@ -2247,6 +2250,7 @@ V.deck = { render(m, nav, di){
   b.onclick=()=>{
     if(!confirm(`Delete "${d.naam}" and its ${notes.length} items?`)) return;
     const ids = new Set(notes.map(n=>n.i));
+    S.weg = S.weg || {}; notes.forEach(n=>S.weg[nSleutel(n)]=[Date.now(),1]);   // ook op het andere apparaat weg
     S.cards = S.cards.filter(c=>!ids.has(c.n));
     S.notes = S.notes.filter(n=>!ids.has(n.i));
     S.decks = S.decks.filter(x=>x.i!==d.i);
@@ -2509,11 +2513,15 @@ V.set = { render(m, nav){
     f.click();
   };
   box2.appendChild(imp);
+  const syn = el(`<button class="item"><div class="m"><b>Sync devices</b><span>${SY.url ? (SY.fout ? 'Couldn’t sync just now' : 'Connected') : 'Same progress on iPhone and iPad'}</span></div><div class="go">›</div></button>`);
+  syn.onclick=()=>ga('sync');
+  box2.appendChild(syn);
   const zaai = el(`<button class="item"><div class="m"><b>Datasets</b><span>JLPT vocabulary and kanji sets</span></div><div class="go">›</div></button>`);
   zaai.onclick=()=>ga('data');
   box2.appendChild(zaai);
   const wis = el('<button class="item"><div class="m"><b style="color:var(--shu)">Erase everything</b><span>Cards, progress, settings</span></div></button>');
   wis.onclick=()=>{ if(!confirm('Erase everything? This cannot be undone.')) return;
+    syLos();                                  // anders komt alles bij de volgende keer terug
     S=blank(); save(true); pasToe(); ga('home'); };
   box2.appendChild(wis);
   m.appendChild(box2);
@@ -2552,6 +2560,7 @@ function start(){
       b.onclick=()=>ga(v); tabs.appendChild(b);
     });
   ga('home');
+  syPlan(300);
 }
 window.O = { get S(){return S}, set S(v){S=v}, load, save, blank, plan, nieuweKaart, wachtrij, vulAan,
              PAKKETTEN, zaaiPakket, pakketOmvang, pakketErin,
@@ -2589,6 +2598,7 @@ function kmLoad(){
   KM = Object.assign(kmBlank(), d || {});
 }
 function kmSave(){
+  syGewijzigd();
   const s = JSON.stringify(KM);
   try{ localStorage.setItem(KM_KEY, s); }catch(e){ kmMem = JSON.parse(s); }
 }
@@ -3142,7 +3152,8 @@ V.kmSheet = { render(m, nav){
     uit.textContent = 'Testing…';
     try{
       const s = await kmHaal();
-      kmAllesKlaarzetten(); await kmSync();
+      // een apparaat zonder levels mag de sheet niet leegmaken
+      if(Object.keys(KM.it).length){ kmAllesKlaarzetten(); await kmSync(); }
       uit.innerHTML = `Linked. The sheet has ${s.K5.length+s.K4.length} kanji and ${s.W5.length+s.W4.length} words.` + (KM.fout?` <span style="color:var(--shu)">Sending: ${esc(KM.fout)}</span>`:' All levels sent.');
     }catch(e){ uit.innerHTML = `<span style="color:var(--shu)">That didn’t work: ${esc(e.message||e)}</span>`; }
   };
@@ -3152,7 +3163,7 @@ V.kmSheet = { render(m, nav){
   const ver = el('<button class="item"><div class="m"><b>Update the list from the sheet</b><span>New kanji or words you added there</span></div><div class="go">↻</div></button>');
   ver.onclick = async ()=>{ try{ const s=await kmHaal(); melding(`${s.K5.length+s.K4.length} kanji · ${s.W5.length+s.W4.length} words`); ga('kmSheet'); }catch(e){ melding('Couldn’t reach the sheet'); } };
   const alles = el('<button class="item"><div class="m"><b>Send all levels again</b><span>Rewrites every level column in the sheet</span></div><div class="go">↑</div></button>');
-  alles.onclick = async ()=>{ kmAllesKlaarzetten(); await kmSync(); melding(KM.fout ? 'Couldn’t reach the sheet' : 'All levels sent'); ga('kmSheet'); };
+  alles.onclick = async ()=>{ if(!Object.keys(KM.it).length){ melding('No levels on this device yet'); return; } kmAllesKlaarzetten(); await kmSync(); melding(KM.fout ? 'Couldn’t reach the sheet' : 'All levels sent'); ga('kmSheet'); };
   box2.appendChild(ver); box2.appendChild(alles);
   m.appendChild(box2);
   const open = Object.keys(KM.out).length;
@@ -3162,6 +3173,228 @@ V.kmSheet = { render(m, nav){
     ${KM.fout ? '<br>Last error: '+esc(KM.fout) : ''}</div>`));
 }};
 kmLoad();
+
+/* ================= APPARATEN GELIJK HOUDEN =================
+   Elk apparaat houdt zijn eigen opslag en werkt gewoon door zonder internet. Bij het
+   synchroniseren wordt per kaart en per level gekeken waar het laatst geoefend is; die
+   stand wint. Er wordt samengevoegd, nooit vervangen, dus een leeg apparaat kan niets wissen.
+   De tussenopslag is een eigen Apps Script (sync.gs), los van de sheet van de lerares.      */
+const SY_KEY = 'oboeru.sync.v1';
+const SY_SET = ['nieuwKanji','nieuwWoord','streng','furi','gkFocus','conjTot'];
+const KVELD = ['st','ef','ivl','stap','due','reps','lapses','lvl','ok','eerste'];
+let SY = {}, syBezig = false, syVuil = false, syTimer = null, syStil = false;
+function syLoad(){ try{ SY = JSON.parse(localStorage.getItem(SY_KEY) || '{}') || {}; }catch(e){ SY = {}; } }
+function syBewaar(){ try{ localStorage.setItem(SY_KEY, JSON.stringify(SY)); }catch(e){} }
+const nSleutel = n => n.type==='kanji' ? 'k'+n.c : 'w'+n.jp+'|'+(n.kana||'');
+
+let _syBron = null;
+function syBron(){
+  if(_syBron) return _syBron;
+  const k = {}, w = {};
+  ['n5','n4','gk'].forEach(v=>(DATA[v]||[]).forEach(x=>{ if(!k[x.c]) k[x.c]=x; }));
+  [DATA.vocab, DATA.genkiWoorden].forEach(b=>Object.values(b||{}).forEach(l=>l.forEach(x=>{ const s=x.w+'|'+(x.r||''); if(!w[s]) w[s]=x; })));
+  return _syBron = {k, w};
+}
+/* ---- van opslag naar document ---- */
+function syVerzamel(){
+  const nu = Date.now(), B = syBron(), decks = {}, sl = {}, kaart = {}, laatst = {};
+  S.decks.forEach(d=>decks[d.i]=d.naam);
+  S.cards.forEach(c=>kaart[c.i]=c);
+  S.reviews.forEach(r=>{ if(!(laatst[r.c]>r.t)) laatst[r.c]=r.t; });
+  const D = {v:1, n:{}, weg:{}, c:{}, rev:[], km:{}, x:kopie(KM.extra||{}), sh:KM.sheet||null};
+  S.weg = S.weg || {};
+  S.notes.forEach(n=>{
+    const s = nSleutel(n); sl[n.i] = s;
+    if(S.weg[s] && S.weg[s][1]) S.weg[s] = [nu,0];         // verwijderd en later weer toegevoegd
+    const b = n.type==='kanji' ? B.k[n.c] : B.w[n.jp+'|'+(n.kana||'')];
+    const eigen = n.type==='kanji' ? (b ? 0 : {m:n.m,on:n.on,kun:n.kun,ex:n.ex,zn:n.zn}) : (b && b.e===n.en ? 0 : {rom:n.rom,en:n.en});
+    D.n[s] = [decks[n.d]||'Import', n.lvl||0, n.gk||0, n.geleerd||0, eigen];
+  });
+  D.weg = kopie(S.weg);
+  S.cards.forEach(c=>{
+    const s = sl[c.n]; if(!s || (c.st==='new' && !c.eerste)) return;
+    (D.c[s] = D.c[s] || {})[c.k] = KVELD.map(f=>c[f]===undefined?0:c[f]).concat(c.u || laatst[c.i] || c.eerste || 1);
+  });
+  S.reviews.forEach(r=>{ const c=kaart[r.c]; if(c && sl[c.n]) D.rev.push([r.t, r.g, c.k, sl[c.n]]); });
+  Object.entries(KM.it).forEach(([k,md])=>{ D.km[k]={}; Object.entries(md).forEach(([m,st])=>{ D.km[k][m]=[st.lv,st.n||0,st.last||'',st.t||1,st.due||0,st.n7||0]; }); });
+  // instellingen: het moment van wijzigen volgt uit het verschil met de vorige keer
+  const set = {}; SY_SET.forEach(f=>set[f]=S.set[f]===undefined?null:S.set[f]);
+  const nuSet = JSON.stringify(set), leeg = blank().set, kaal = {}; SY_SET.forEach(f=>kaal[f]=leeg[f]===undefined?null:leeg[f]);
+  if(!S.setS){ S.setU = nuSet===JSON.stringify(kaal) ? 0 : 1; } else if(S.setS!==nuSet) S.setU = nu;
+  S.setS = nuSet; D.set = [S.setU||0, set];
+  const cj = S.conj || {stat:{},fout:{}}; D.conj = {stat:{}, fout:[cj.u||0, cj.fout||{}]};
+  Object.entries(cj.stat||{}).forEach(([k,x])=>D.conj.stat[k]=[x.ja, x.nee, x.u||1]);
+  return D;
+}
+/* ---- twee documenten samenvoegen; de volgorde van a en b maakt niet uit ---- */
+function sySamen(a, b){
+  if(!b) return a;
+  const U = {v:1, n:{}, weg:{}, c:{}, rev:[], km:{}, x:{}};
+  const sleutels = f => new Set([...Object.keys(a[f]||{}), ...Object.keys(b[f]||{})]);
+  // bij gelijke stempel beslist de inhoud, zodat beide apparaten hetzelfde kiezen
+  const later = (p, q, i) => !p ? q : !q ? p : p[i]!==q[i] ? (p[i]>q[i]?p:q) : (JSON.stringify(p)>=JSON.stringify(q)?p:q);
+  sleutels('weg').forEach(k=>U.weg[k]=later((a.weg||{})[k], (b.weg||{})[k], 0));
+  const weg = k => U.weg[k] && U.weg[k][1];
+  sleutels('n').forEach(k=>{
+    if(weg(k)) return;
+    const p=a.n[k], q=b.n[k];
+    U.n[k] = !p ? q : !q ? p : [p[0]<=q[0]?p[0]:q[0], p[1]||q[1], Math.max(p[2],q[2]), Math.max(p[3],q[3]), p[4]||q[4]];
+  });
+  const samen2 = (f, i) => sleutels(f).forEach(k=>{
+    if(f==='c' && !U.n[k]) return;
+    const p=(a[f]||{})[k]||{}, q=(b[f]||{})[k]||{}; U[f][k]={};
+    new Set([...Object.keys(p),...Object.keys(q)]).forEach(m=>U[f][k][m]=later(p[m],q[m],i));
+  });
+  samen2('c', KVELD.length); samen2('km', 3);
+  const gezien = new Set();
+  [...a.rev, ...b.rev].sort((p,q)=>p[0]-q[0] || (p[3]+p[2]+p[1]<q[3]+q[2]+q[1]?-1:1)).forEach(r=>{ const s=r[0]+r[2]+r[3]; if(U.n[r[3]] && !gezien.has(s)){ gezien.add(s); U.rev.push(r); } });
+  U.rev = U.rev.slice(-4000);
+  sleutels('x').forEach(k=>U.x[k]=[...new Set([...((a.x||{})[k]||[]), ...((b.x||{})[k]||[])])].sort());
+  U.sh = !a.sh ? b.sh : !b.sh ? a.sh : ((a.sh.t||0)>=(b.sh.t||0) ? a.sh : b.sh);
+  U.set = later(a.set, b.set, 0);
+  U.conj = {stat:{}, fout: later(a.conj.fout, b.conj.fout, 0)};
+  new Set([...Object.keys(a.conj.stat),...Object.keys(b.conj.stat)]).forEach(k=>U.conj.stat[k]=later(a.conj.stat[k], b.conj.stat[k], 2));
+  return U;
+}
+// vaste volgorde van sleutels, zodat gelijke inhoud ook gelijke tekst geeft
+const syTekst = D => JSON.stringify(D, (k,v)=> v && typeof v==='object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])) : v);
+/* ---- van document terug naar opslag; geeft terug of er iets veranderde ---- */
+const syInSessie = () => !!(sess || kmSess || ronde);
+function syToepassen(D){
+  let anders = false; const B = syBron(), perS = {}, perK = {};
+  // midden in een oefening geen kaarten weghalen; dat gebeurt de volgende keer
+  if(!syInSessie()){
+    const eruit = new Set(S.notes.filter(n=>{ const w=D.weg[nSleutel(n)]; return w && w[1]; }).map(n=>n.i));
+    if(eruit.size){
+      S.notes = S.notes.filter(n=>!eruit.has(n.i)); S.cards = S.cards.filter(c=>!eruit.has(c.n));
+      const over = new Set(S.notes.map(n=>n.d)); S.decks = S.decks.filter(d=>over.has(d.i)); anders = true;
+    }
+    S.weg = kopie(D.weg);
+  }
+  S.notes.forEach(n=>perS[nSleutel(n)]=n);
+  Object.entries(D.n).forEach(([s,[dk,lvl,gk,gel,eigen]])=>{
+    let n = perS[s];
+    if(!n){
+      const d = deck(dk);
+      if(s[0]==='k'){ const c=s.slice(1), b=eigen||B.k[c]||{}; n = kanjiNote(d.i, c, b.m||[], b.on, b.kun, b.ex, b.zn, (B.k[c]||{}).img, lvl, gk); }
+      else { const i=s.lastIndexOf('|'), jp=s.slice(1,i), kana=s.slice(i+1), b=eigen||{rom:'',en:(B.w[jp+'|'+kana]||{}).e||''}; n = woordNote(d.i, jp, kana, b.rom, b.en, null, lvl, gk); }
+      perS[s] = n; anders = true;
+    }
+    if(gk && n.gk!==gk){ n.gk = gk; anders = true; }
+    if(gel && !(n.geleerd>=gel)){ n.geleerd = gel; anders = true; }
+  });
+  S.cards.forEach(c=>perK[c.n+c.k]=c);
+  Object.entries(D.c).forEach(([s,ks])=>{ const n=perS[s]; if(!n) return;
+    Object.entries(ks).forEach(([k,w])=>{ const c=perK[n.i+k]; if(!c) return;
+      const u=w[KVELD.length];
+      KVELD.forEach((f,i)=>{ if((c[f]===undefined?0:c[f])!==w[i]){ c[f]=w[i]; anders = true; } });
+      c.u = u; }); });
+  const rev = D.rev.map(([t,g,k,s])=>{ const n=perS[s], c=n&&perK[n.i+k]; return c && {t, c:c.i, g}; }).filter(Boolean);
+  if(rev.length!==S.reviews.length) anders = true;
+  S.reviews = rev;
+  SY_SET.forEach(f=>{ const w=D.set[1][f]; if(w!==null && w!==undefined && S.set[f]!==w){ S.set[f]=w; anders = true; } });
+  S.setU = D.set[0]; const st={}; SY_SET.forEach(f=>st[f]=S.set[f]===undefined?null:S.set[f]); S.setS = JSON.stringify(st);
+  if(Object.keys(D.conj.stat).length){
+    S.conj = {stat:{}, fout:kopie(D.conj.fout[1]), u:D.conj.fout[0]};
+    Object.entries(D.conj.stat).forEach(([k,[ja,nee,u]])=>S.conj.stat[k]={ja,nee,u});
+  }
+  // Kanji Master en N4 words
+  if(D.sh && (!KM.sheet || (KM.sheet.t||0)<(D.sh.t||0))){ KM.sheet = kopie(D.sh); anders = true; }
+  KM.extra = kopie(D.x);
+  const nieuw = [];
+  Object.entries(D.km).forEach(([k,ms])=>Object.entries(ms).forEach(([m,[lv,n,last,t,due,n7]])=>{
+    const h = kmStaat(k,m); if(h && h.t===t && h.lv===lv && h.due===due) return;
+    const w = {lv,n,last,t,due}; if(n7) w.n7 = n7;
+    (KM.it[k] = KM.it[k] || {})[m] = w; nieuw.push(k);
+  }));
+  if(nieuw.length){ anders = true; if(KM.url) [...new Set(nieuw)].forEach(kmWachtrijRij); }
+  syStil = true; try{ save(true); kmSave(); } finally { syStil = false; }
+  if(nieuw.length && KM.url) kmPlanSync();
+  return anders;
+}
+/* ---- het gesprek met de tussenopslag ---- */
+async function syPost(body){
+  const r = await fetch(SY.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(Object.assign({sec:SY.sec}, body))});
+  return await r.json();
+}
+async function sySync(){
+  if(!SY.url || !SY.sec || syBezig) return false;
+  if(navigator.onLine===false){ syVuil = true; return false; }
+  syBezig = true; let klaar = false, anders = false;
+  try{
+    for(let i=0; i<5 && !klaar; i++){
+      const h = await syPost({action:'haal', rev:SY.rev||0});
+      if(!h.ok) throw new Error(h.error);
+      if(h.same && !syVuil && SY.rev){ klaar = true; break; }
+      const url = SY.url;
+      // vanaf hier tot het versturen loopt er niets tussendoor: lezen, samenvoegen, bewaren
+      const ver = h.data ? JSON.parse(h.data) : null, uit = sySamen(syVerzamel(), ver);
+      if(ver) anders = syToepassen(uit) || anders;
+      syVuil = false;
+      const tekst = syTekst(uit);
+      if(tekst===h.data){ SY.rev = h.rev; klaar = true; break; }
+      let z; try{ z = await syPost({action:'zet', rev:h.rev, data:tekst}); }catch(e){ syVuil = true; throw e; }
+      if(url!==SY.url) break;                               // intussen losgekoppeld
+      if(z.ok){ SY.rev = z.rev; klaar = true; }
+      else { syVuil = true; if(z.error!=='conflict') throw new Error(z.error); }
+    }
+    if(klaar){ SY.at = Date.now(); SY.fout = ''; }
+  }catch(e){ SY.fout = String(e.message||e)==='code' ? 'the code is no longer valid' : String(e.message||e); }
+  syBezig = false; if(SY.url) syBewaar();
+  if(syVuil && klaar) syPlan(20000);
+  if(anders && !syInSessie() && ['home','km','kmV','voortgang','decks'].includes(huidig)) ga(huidig);
+  if(huidig==='sync' && !document.activeElement.matches('input')) ga('sync');
+  return klaar;
+}
+function syPlan(ms){ if(!SY.url) return; clearTimeout(syTimer); syTimer = setTimeout(sySync, ms); }
+function syGewijzigd(){ if(syStil || !SY.url) return; syVuil = true; syPlan(20000); }
+addEventListener('online', ()=>syPlan(800));
+document.addEventListener('visibilitychange', ()=>{ if(!SY.url) return; if(document.visibilityState==='visible') syPlan(200); else if(syVuil) sySync(); });
+
+async function syKoppel(tekst){
+  const t = String(tekst||'').trim(), [url, sec] = t.split('#');
+  if(!/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) throw new Error('that is not a sync code');
+  SY = {url, sec:sec||''};
+  try{
+    if(!SY.sec){
+      const r = await syPost({action:'claim'});
+      if(!r.ok) throw new Error(r.error==='claimed' ? 'another device is already linked. Use “Copy sync code” on that device and paste it here' : r.error);
+      SY.sec = r.sec;
+    }
+    syVuil = true; syBewaar();
+    if(!await sySync()) throw new Error(SY.fout || 'no internet connection');
+  }catch(e){ if(!SY.at){ SY = {}; try{ localStorage.removeItem(SY_KEY); }catch(_){} } throw e; }
+}
+function syLos(){ clearTimeout(syTimer); SY = {}; syVuil = false; try{ localStorage.removeItem(SY_KEY); }catch(e){} }
+
+V.sync = { render(m, nav){
+  navBar(nav, {titel:'Sync devices', terug:'‹'}); nav.querySelector('.x').onclick=()=>ga('set');
+  const kaart = el('<div class="card"></div>'), uit = el('<div class="mut" style="font-size:12.5px;margin-top:9px"></div>');
+  if(!SY.url){
+    m.appendChild(el(`<div class="mut" style="font-size:12.5px;margin-bottom:12px;line-height:1.5">Keeps your progress the same on every device. Start with the device you practise on most. Nothing is erased: per card, the latest answer counts.</div>`));
+    kaart.appendChild(el('<div class="lbl" style="margin-bottom:6px">Sync code</div>'));
+    const i = el('<input id="syc" type="text" placeholder="https://script.google.com/…" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false">');
+    const b = el('<button class="btn" style="margin-top:12px">Connect</button>');
+    b.onclick = async ()=>{ b.disabled = true; i.blur(); uit.textContent = 'Connecting…';
+      try{ await syKoppel(i.value); melding('Devices are in sync'); ga('sync'); }
+      catch(e){ b.disabled = false; uit.innerHTML = `<span style="color:var(--shu)">That didn’t work: ${esc(e.message||e)}.</span>`; } };
+    kaart.append(i, b, uit); m.appendChild(kaart); return;
+  }
+  kaart.appendChild(el(`<div><b style="font-size:14px">${SY.fout ? 'Couldn’t sync just now' : 'Connected'}</b>
+    <div class="mut" style="font-size:12.5px;margin-top:3px">${SY.fout ? esc(SY.fout)+'. It tries again by itself.' : ''} ${SY.at ? 'Last synced '+new Date(SY.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : ''}</div></div>`));
+  const nu = el('<button class="btn" style="margin-top:12px">Sync now</button>');
+  nu.onclick = async ()=>{ nu.disabled = true; nu.textContent = 'Syncing…'; syVuil = true; const ok = await sySync(); melding(ok ? 'Devices are in sync' : 'Couldn’t sync just now'); ga('sync'); };
+  const kop = el('<button class="btn gh" style="margin-top:8px">Copy sync code</button>');
+  kop.onclick = async ()=>{ const c = SY.url+'#'+SY.sec;
+    try{ await navigator.clipboard.writeText(c); uit.textContent = 'Copied. On the other device: More › Sync devices, paste it and tap Connect.'; }
+    catch(e){ uit.innerHTML = `<input readonly value="${esc(c)}">`; uit.firstChild.select(); } };
+  kaart.append(nu, kop, uit); m.appendChild(kaart);
+  m.appendChild(el('<div class="fnt" style="font-size:11.5px;margin:12px 0;line-height:1.6">Syncs when you open the app, after a round and when you leave it. Keep the code private: it gives access to your progress.</div>'));
+  const los = el('<button class="btn gh" style="color:var(--shu)">Disconnect this device</button>');
+  los.onclick = ()=>{ syLos(); melding('Disconnected. Your progress stays here'); ga('sync'); };
+  m.appendChild(los);
+}};
+syLoad();
 
 window.KMX = { get KM(){return KM}, set KM(v){KM=v}, kmOordeel, kmWachtrij, kmNorm, kmBetekenisGoed, kmOverall, kmSync, kmLoad, kmSave, kmStart, kmLev };
 start();
