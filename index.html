@@ -993,6 +993,113 @@ function keurStreek(ruw, refs, idx){
   return {ok:true, pts:u.pts, net: dFwd < tol*0.5};
 }
 
+/* ---------------- herkennen in plaats van overtrekken ----------------
+   De kanji wordt beoordeeld zoals een lezer hem ziet: vorm, richting, volgorde en de plaats
+   van de streken ten opzichte van elkaar. Waar en hoe groot hij in het vak staat telt niet.
+   Daarvoor wordt alles wat er al staat, samen met de nieuwe streek, over het voorbeeld
+   gelegd (schuiven en rekken); pas daarna wordt er vergeleken. */
+const MID = 54.5;
+// Legt de geschreven streken U over de voorbeeldstreken R. Schuiven is goedkoop, rekken
+// duurder: anders wordt met één streek op het vlak een korte streep even goed als een lange.
+function pasOver(U, R){
+  const as = i => {
+    let n=0, sx=0, sy=0, sxx=0, sxy=0;
+    for(let k=0;k<U.length;k++) for(let p=0;p<NPT;p++){
+      const x=U[k][p][i]-MID, y=R[k][p][i]-MID; n++; sx+=x; sy+=y; sxx+=x*x; sxy+=x*y;
+    }
+    const la=9000, lb=1.4;                                  // (a-1)² en b²
+    const A=sxx+la, B=sx, C=n+lb, P=sxy+la, Q=sy, det=A*C-B*B;
+    const a=(P*C-B*Q)/det, b=(A*Q-B*P)/det;
+    return {a, b, straf: la*(a-1)*(a-1)+lb*b*b};
+  };
+  const x=as(0), y=as(1);
+  return {ax:x.a, bx:x.b, ay:y.a, by:y.b, straf:x.straf+y.straf};
+}
+const legOp = (T,p) => [(p[0]-MID)*T.ax+T.bx+MID, (p[1]-MID)*T.ay+T.by+MID];
+const legTerug = (T,p) => [(p[0]-MID-T.bx)/T.ax+MID, (p[1]-MID-T.by)/T.ay+MID];
+const lengte = p => { let s=0; for(let i=1;i<p.length;i++) s+=afst(p[i-1],p[i]); return s; };
+// hoe goed past de rij streken U op de rij R? klein is goed
+function pasvorm(U, R){
+  const T = pasOver(U,R); let som=T.straf, laatste=0;
+  U.forEach((u,k)=>{ let d=0; for(let p=0;p<NPT;p++){ const q=legOp(T,u[p]), e=(q[0]-R[k][p][0])**2+(q[1]-R[k][p][1])**2; som+=e; d+=Math.sqrt(e); } laatste=d/NPT; });
+  return {T, e:Math.sqrt(som/NPT), laatste};
+}
+const STRENG_VRIJ = [{m:0.8}, {m:1}, {m:1.25}];
+// keurt één streek; `eerder` = de al goedgekeurde streken, zoals ze geschreven zijn
+function keurVrij(ruw, refs, idx, eerder){
+  const u = herbemonster(ruw);
+  if(!u) return {ok:false, stil:true};
+  const M = (STRENG_VRIJ[S.set.streng] || STRENG_VRIJ[1]).m;
+  const R = refs.map(r=>r.pts), voor = R.slice(0,idx), U = eerder.concat([u.pts]);
+  const P = pasvorm(U, voor.concat([R[idx]])), ref = refs[idx];
+  const tol = Math.min(20, Math.max(10, 7 + ref.len*0.17)) * M;
+  const nu = u.pts.map(p=>legOp(P.T,p));
+  const om = pasvorm(eerder.concat([u.pts.slice().reverse()]), voor.concat([R[idx]]));
+  if(ref.len>11 && om.e < P.e*0.62 && om.laatste < tol)
+    return {ok:false, ic:'←', msg:`<b>Stroke ${idx+1} — wrong direction.</b> Follow the arrow.`};
+  // lijkt hij duidelijk meer op een streek die later komt?
+  let best=idx, bestE=P.e;
+  for(let j=idx+1;j<R.length;j++){ const q=pasvorm(U, voor.concat([R[j]])); if(q.e<bestE){ bestE=q.e; best=j; } }
+  if(best!==idx && P.e-bestE > 4.5*M && bestE < P.e*0.6)
+    return {ok:false, ic:'⟲', msg:`<b>That's stroke ${best+1}.</b> Stroke ${idx+1} comes now.`};
+  // plaats ten opzichte van wat er al staat; bij de tweede streek is dat nog te weinig houvast
+  if(idx>1){
+    const V0 = pasOver(eerder, voor), z = a => a.reduce((s,p)=>[s[0]+p[0]/NPT,s[1]+p[1]/NPT],[0,0]);
+    if(afst(z(u.pts.map(p=>legOp(V0,p))), z(ref.pts)) > 22*M && P.laatste > tol*0.45)
+      return {ok:false, ic:'◉', msg:`<b>Stroke ${idx+1} sits in the wrong place</b> compared with the rest.`};
+  }
+  const spr = p => afst(p[0],p[NPT-1]), maat = lengte(nu)/ref.len;
+  if(ref.len>16 && maat < 0.52/M && P.laatste > tol*0.3)
+    return {ok:false, ic:'⇢', msg:`<b>Stroke ${idx+1} is too short.</b> Carry it through further.`};
+  if(P.laatste > tol){
+    // de vorm klopt maar hij staat op de verkeerde plek ten opzichte van de rest, of de vorm klopt niet
+    const z = a => { let x=0,y=0; a.forEach(p=>{x+=p[0];y+=p[1]}); return [x/NPT,y/NPT]; }, zu=z(nu), zr=z(ref.pts);
+    const vorm = gemAfst(nu.map(p=>[p[0]-zu[0]+zr[0],p[1]-zu[1]+zr[1]]), ref.pts);
+    return vorm < tol*0.6
+      ? {ok:false, ic:'◉', msg:`<b>Stroke ${idx+1} sits in the wrong place</b> compared with the rest.`}
+      : {ok:false, ic:'✕', msg:`<b>Stroke ${idx+1} has a different shape.</b>`};
+  }
+  // haken en bochten: een kromme streek mag geen rechte lijn worden
+  const krom = p => spr(p)/Math.max(1,lengte(p));
+  if(krom(ref.pts) < 0.75 && krom(nu) > 0.93)
+    return {ok:false, ic:'⌒', msg:`<b>Stroke ${idx+1} cuts a corner.</b> Follow the curve.`};
+  return {ok:true, pts:u.pts, net: P.laatste < tol*0.4};
+}
+
+/* Als alle streken er staan: leest dit als de gevraagde kanji, of als een die er sprekend op
+   lijkt (土 en 士, 未 en 末)? Alleen kanji met evenveel streken doen mee. */
+// zelfde punten als refStreken, maar zonder omweg via SVG: snel genoeg voor honderden tegelijk
+function padPunten(d){
+  const t = d.match(/[MmCcSs]|-?\d*\.?\d+/g), P=[]; let i=0, c='', x=0, y=0, px=0, py=0;
+  const n = () => +t[i++];
+  while(i<t.length){
+    if(/[A-Za-z]/.test(t[i])) c = t[i++];
+    const r = c===c.toLowerCase(), ox = r?x:0, oy = r?y:0;
+    if(c==='M'||c==='m'){ x=n()+ox; y=n()+oy; px=x; py=y; P.push([x,y]); continue; }
+    let a, b;
+    if(c==='s'||c==='S'){ a=2*x-px; b=2*y-py; } else { a=n()+ox; b=n()+oy; }
+    const e=n()+ox, f=n()+oy, g=n()+ox, h=n()+oy;
+    for(let k=1;k<=12;k++){ const q=k/12, w=1-q;
+      P.push([w*w*w*x+3*w*w*q*a+3*w*q*q*e+q*q*q*g, w*w*w*y+3*w*w*q*b+3*w*q*q*f+q*q*q*h]); }
+    px=e; py=f; x=g; y=h;
+  }
+  const u = herbemonster(P); return u ? u.pts : null;
+}
+const _vormen = {};
+function leestAls(U, c){
+  const n = U.length;
+  if(!_vormen[n]) _vormen[n] = Object.keys(DATA.strokes).filter(k=>DATA.strokes[k].length===n)
+    .map(k=>[k, DATA.strokes[k].map(padPunten)]).filter(k=>k[1].every(Boolean));
+  const eigen = _vormen[n].find(k=>k[0]===c); if(!eigen) return null;
+  const e0 = pasvorm(U, eigen[1]).e;
+  let best = null, e = e0;
+  _vormen[n].forEach(k=>{ if(k[0]===c) return; const q = pasvorm(U, k[1]).e; if(q<e){ e=q; best=k[0]; } });
+  return best && e < e0*0.78 && e0-e > 1.2*Math.sqrt(n) ? best : null;
+}
+// Aanwijzing en voorbeeld schuiven mee naar waar en hoe groot de kanji geschreven is.
+const matrixTerug = T => `matrix(${1/T.ax} 0 0 ${1/T.ay} ${MID-(MID+T.bx)/T.ax} ${MID-(MID+T.by)/T.ay})`;
+const pasBijRefs = (eerder, refs) => pasOver(eerder, refs.slice(0,eerder.length).map(r=>r.pts));
+
 /* ---------------- helpers ---------------- */
 const el = (h)=>{ const d=document.createElement('div'); d.innerHTML=h.trim(); return d.firstChild; };
 const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1680,7 +1787,7 @@ V.kwrite = { vol:true, render(m, nav, c){
     if(niveau===1) refs.forEach((r,i)=>{ if(i>=si) s+=`<path d="${r.d}" fill="none" stroke="#E4DED4" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`; });
     getekend.forEach(p=> s+=`<polyline points="${p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#1A1917" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`);
     if(niveau<=2 && si<refs.length && !anim){
-      const r=refs[si].pts, a=r[0], b=r[Math.min(4,NPT-1)], z=r[NPT-1];
+      const T=pasBijRefs(getekend, refs), r=niveau===1 ? refs[si].pts : refs[si].pts.map(p=>legTerug(T,p)), a=r[0], b=r[Math.min(4,NPT-1)], z=r[NPT-1];
       const ang=Math.atan2(b[1]-a[1], b[0]-a[0]);
       const ax=a[0]+Math.cos(ang)*11, ay=a[1]+Math.sin(ang)*11;
       s+=`<circle cx="${z[0]}" cy="${z[1]}" r="4.6" fill="#fff" stroke="#C8483C" stroke-width="1.5" stroke-dasharray="2.2 1.8" opacity=".9"/>`;
@@ -1697,7 +1804,7 @@ V.kwrite = { vol:true, render(m, nav, c){
   }
   schrijfVak(pad, ()=>!(anim||si>=refs.length), keur);
   function keur(ruw){
-    const r = keurStreek(ruw, refs, si);
+    const r = keurVrij(ruw, refs, si, getekend);
     if(r.stil){ teken(); return; }
     if(!r.ok){
       fouten++; const oud=niveau; niveau=Math.max(1, niveau-1);
@@ -1709,12 +1816,13 @@ V.kwrite = { vol:true, render(m, nav, c){
     else { zeg('good','✓', `${r.net?'Neat.':'Good.'} Now stroke ${si+1} of ${refs.length}.`); teken(); }
   }
   function af(){
+    const lijkt = leestAls(getekend, n.c); if(lijkt) fouten++;
     const grade = fouten===0 ? (niveau===3?3:2) : (fouten===1?1:0);
     if(!sess.vrij){                   // vrij oefenen verschuift de trace-trede niet
       if(fouten===0){ c.lvl=Math.min(3,(c.lvl||1)+1); c.ok=(c.ok||0)+1; }
       else c.lvl=Math.max(1,(c.lvl||1)-1);
     }
-    zeg('good','✓', fouten===0
+    zeg(lijkt?'bad':'good', lijkt?'✕':'✓', lijkt ? `<b>This reads as ${esc(lijkt)}, not ${esc(n.c)}.</b> Compare the lengths.` : fouten===0
       ? `<b>${n.c} — flawless.</b> ${c.lvl===3?'Next time blind.':`Next time at step ${c.lvl}.`}`
       : `<b>${n.c} done, ${fouten} ${fouten===1?'mistake':'mistakes'}.</b>`);
     teken();
@@ -2763,11 +2871,11 @@ V.kmWrite = { vol:true, render(m, nav, v){
     let s = '<rect x="0.5" y="0.5" width="108" height="108" rx="7" fill="#fff" stroke="#EFEAE2"/>'
       + '<line x1="54.5" y1="5" x2="54.5" y2="104" stroke="#F4F0E8" stroke-width="1" stroke-dasharray="3 3"/>'
       + '<line x1="5" y1="54.5" x2="104" y2="54.5" stroke="#F4F0E8" stroke-width="1" stroke-dasharray="3 3"/>';
-    if(klaar) refs.forEach(r=> s+=`<path d="${r.d}" fill="none" stroke="#E4DED4" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`);
+    if(klaar) refs.forEach(r=> s+=`<path transform="${matrixTerug(pasBijRefs(getekend, refs))}" d="${r.d}" fill="none" stroke="#E4DED4" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`);
     getekend.forEach(p=> s+=`<polyline points="${p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#1A1917" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`);
     // alleen de volgende streek, en alleen na een fout: waar hij begint en welke kant op
     if(hint && si<refs.length){
-      const r=refs[si].pts, a=r[0], b=r[Math.min(4,NPT-1)], z=r[NPT-1];
+      const T=pasBijRefs(getekend, refs), r=refs[si].pts.map(p=>legTerug(T,p)), a=r[0], b=r[Math.min(4,NPT-1)], z=r[NPT-1];
       const ang=Math.atan2(b[1]-a[1], b[0]-a[0]);
       const ax=a[0]+Math.cos(ang)*11, ay=a[1]+Math.sin(ang)*11;
       s+=`<circle cx="${z[0]}" cy="${z[1]}" r="4.6" fill="#fff" stroke="#C8483C" stroke-width="1.5" stroke-dasharray="2.2 1.8" opacity=".9"/>`;
@@ -2781,7 +2889,7 @@ V.kmWrite = { vol:true, render(m, nav, v){
   }
   schrijfVak(pad, ()=>!(anim||klaar), keur);
   function keur(ruw){
-    const r = keurStreek(ruw, refs, si);
+    const r = keurVrij(ruw, refs, si, getekend);
     if(r.stil){ teken(); return; }
     if(!r.ok){ fouten++; hint=true; zeg('bad', r.ic, r.msg); flits('err'); teken(); return; }
     getekend.push(r.pts); si++; hint=false; flits('ok');
@@ -2790,11 +2898,13 @@ V.kmWrite = { vol:true, render(m, nav, v){
   }
   function af(){
     klaar = true; knoppen.remove();
+    const lijkt = leestAls(getekend, it.c); if(lijkt) fouten++;
     const goed = fouten===0;
     const res = kmAntwoord(v, goed);
     teken();
     zeg(goed?'good':'bad', goed?'✓':'✕', goed
-      ? `<b>${esc(it.c)} — no mistakes.</b>`
+      ? `<b>${esc(it.c)} — recognised, no mistakes.</b>`
+      : lijkt ? `<b>This reads as ${esc(lijkt)}, not ${esc(it.c)}.</b> Compare the lengths with the grey example.`
       : `<b>${esc(it.c)} — ${fouten} ${fouten===1?'mistake':'mistakes'}.</b> ${res.eerste&&!kmSess.vrij?'Two levels down; it comes back in this round.':'It comes back in this round.'}`);
     const rij = el('<div class="row" style="gap:7px;margin-top:9px"></div>');
     if(!goed){

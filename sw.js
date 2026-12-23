@@ -1,7 +1,7 @@
 /* Oboeru service worker — cache-first, want de app verandert nooit tijdens gebruik.
    5bf29b24c3 wordt bij het bouwen vervangen door een hash van index.html; een nieuwe
    versie krijgt dus een nieuwe cache en de oude wordt opgeruimd.                      */
-const V = 'f7da81766b';
+const V = '2083036848';
 const CACHE = 'oboeru-' + V;
 const BESTANDEN = ['./', './index.html', './manifest.webmanifest',
                    './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
