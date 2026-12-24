@@ -371,6 +371,47 @@ function blank(){
            set:{ nieuwKanji:10, nieuwWoord:20, budgetV:1, streng:1, font:'gothic',
                  schrijfFont:'kyokasho', gkFocus:0, furi:true } };
 }
+/* Safari geeft een site 5 MB, en telt twee bytes per teken. De kaarten met hun tekeningen en
+   zinnen gaan daar ruim overheen; dan wordt er niets meer bewaard. Alles wat de app zelf al
+   meelevert blijft daarom uit de opslag en komt bij het laden terug. */
+const KAART0 = {st:'new', ef:2.5, ivl:0, stap:0, due:0, reps:0, lapses:0, lvl:1, ok:0};
+const WOORD0 = {rom:'', zn:[], img:null};
+const LEVER = ['m','on','kun','ex','zn','img'];
+let _lever = null;
+function lever(c){                       // per kanji: [veld, geleverde waarde, als tekst]
+  if(!_lever){ _lever = {}; ['n5','n4','gk'].forEach(v=>(DATA[v]||[]).forEach(k=>{ if(!_lever[k.c]) _lever[k.c] = k; })); }
+  const k = _lever[c]; if(!k) return [];
+  return Array.isArray(k) ? k : (_lever[c] = LEVER.filter(f=>k[f]!==undefined && k[f]!==null).map(f=>[f, k[f], JSON.stringify(k[f])]));
+}
+function slank(D){
+  const zonder = (x, std) => { const u = {}; for(const f in x) if(!(f in std) || JSON.stringify(x[f])!==JSON.stringify(std[f])) u[f] = x[f]; return u; };
+  return Object.assign({}, D, {slank:1,
+    notes: D.notes.map(n=>{
+      if(n.type!=='kanji') return zonder(n, WOORD0);
+      const u = Object.assign({}, n); lever(n.c).forEach(([f,,t])=>{ if(f in u && JSON.stringify(u[f])===t) delete u[f]; }); return u; }),
+    cards: D.cards.map(c=>zonder(c, KAART0)) });
+}
+function vetMaken(D){
+  if(!D || !D.slank) return D;
+  delete D.slank;
+  D.notes.forEach(n=>{
+    if(n.type!=='kanji'){ for(const f in WOORD0) if(!(f in n)) n[f] = kopie(WOORD0[f]); return; }
+    lever(n.c).forEach(([f,w])=>{ if(!(f in n)) n[f] = kopie(w); }); });
+  D.cards.forEach(c=>{ for(const f in KAART0) if(!(f in c)) c[f] = KAART0[f]; });
+  return D;
+}
+// Lukt bewaren niet, dan blijft dat in beeld staan tot het weer lukt.
+const opslagFout = {};
+function opslagStand(wat, goed){
+  opslagFout[wat] = !goed;
+  const mis = Object.values(opslagFout).some(Boolean); let b = document.getElementById('opslagmis');
+  if(!mis){ if(b) b.remove(); return; }
+  if(b) return;
+  b = document.createElement('div'); b.id = 'opslagmis'; b.setAttribute('role','alert');
+  b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99;background:#C8483C;color:#fff;font-size:13px;font-weight:600;text-align:center;padding:10px 14px calc(10px + env(safe-area-inset-bottom))';
+  b.textContent = 'Your progress is not being saved on this device. Export a backup now: More › Export backup.';
+  document.body.appendChild(b);
+}
 function store(k, v){
   try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); return true; }
   catch(e){ if(v===undefined) return mem; mem = v; return false; }
@@ -378,7 +419,7 @@ function store(k, v){
 function load(){
   let raw = null;
   try{ raw = localStorage.getItem(KEY); }catch(e){ raw = mem; }
-  if(raw){ try{ S = JSON.parse(raw); }catch(e){ S = blank(); } }
+  if(raw){ try{ S = vetMaken(JSON.parse(raw)); }catch(e){ S = blank(); } }
   else S = blank();
   const bewaard = S.set ? Object.assign({}, S.set) : null;   // vóór het mengen met de standaarden
   const d = blank(); S.set = Object.assign(d.set, S.set||{});
@@ -492,7 +533,7 @@ function vulAan(){
 let saveT=null;
 function save(now){
   if(saveT) clearTimeout(saveT);
-  const go = ()=>{ store(KEY, JSON.stringify(S)); saveT=null; };
+  const go = ()=>{ opslagStand('s', store(KEY, JSON.stringify(slank(S)))); saveT=null; };
   syGewijzigd();
   if(now) go(); else saveT = setTimeout(go, 400);
 }
@@ -2704,6 +2745,7 @@ function start(){
       const b=el(`<button data-v="${v}"><span class="ic">${ic}</span>${lab}</button>`);
       b.onclick=()=>ga(v); tabs.appendChild(b);
     });
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{}); }catch(e){}
   ga('home');
   syPlan(300);
 }
@@ -2745,7 +2787,7 @@ function kmLoad(){
 function kmSave(){
   syGewijzigd();
   const s = JSON.stringify(KM);
-  try{ localStorage.setItem(KM_KEY, s); }catch(e){ kmMem = JSON.parse(s); }
+  try{ localStorage.setItem(KM_KEY, s); opslagStand('km', true); }catch(e){ kmMem = JSON.parse(s); opslagStand('km', false); }
 }
 // De link en de code van de sheet blijven op het apparaat zelf: een back-up kan zo gedeeld
 // worden, en een tweede apparaat gaat niet ongevraagd levels naar de sheet sturen.
@@ -3333,7 +3375,7 @@ kmLoad();
 const SY_KEY = 'oboeru.sync.v1';
 const SY_SET = ['nieuwKanji','nieuwWoord','streng','furi','gkFocus','conjTot'];
 const KVELD = ['st','ef','ivl','stap','due','reps','lapses','lvl','ok','eerste'];
-let SY = {}, syBezig = false, syVuil = false, syTimer = null, syStil = false;
+let SY = {}, syBezig = false, syVuil = false, syEerst = true, syTimer = null, syStil = false;
 function syLoad(){ try{ SY = JSON.parse(localStorage.getItem(SY_KEY) || '{}') || {}; }catch(e){ SY = {}; } }
 function syBewaar(){ try{ localStorage.setItem(SY_KEY, JSON.stringify(SY)); }catch(e){} }
 const nSleutel = n => n.type==='kanji' ? 'k'+n.c : 'w'+n.jp+'|'+(n.kana||'');
@@ -3471,10 +3513,12 @@ async function syPost(body){
 async function sySync(){
   if(!SY.url || !SY.sec || syBezig) return false;
   if(navigator.onLine===false){ syVuil = true; return false; }
+  // Net geopend: wat hier staat kan ouder zijn dan wat er het laatst verstuurd is. Dus vergelijken.
+  if(syEerst) syVuil = true;
   syBezig = true; let klaar = false, anders = false;
   try{
     for(let i=0; i<5 && !klaar; i++){
-      const h = await syPost({action:'haal', rev:SY.rev||0});
+      const h = await syPost({action:'haal', rev:syVuil ? 0 : SY.rev||0});   // 0 = stuur alles; nooit blind overschrijven
       if(!h.ok) throw new Error(h.error);
       if(h.same && !syVuil && SY.rev){ klaar = true; break; }
       const url = SY.url;
@@ -3489,7 +3533,7 @@ async function sySync(){
       if(z.ok){ SY.rev = z.rev; klaar = true; }
       else { syVuil = true; if(z.error!=='conflict') throw new Error(z.error); }
     }
-    if(klaar){ SY.at = Date.now(); SY.fout = ''; }
+    if(klaar){ SY.at = Date.now(); SY.fout = ''; syEerst = false; }
   }catch(e){ SY.fout = String(e.message||e)==='code' ? 'the code is no longer valid' : String(e.message||e); }
   syBezig = false; if(SY.url) syBewaar();
   if(syVuil && klaar) syPlan(20000);
@@ -3498,7 +3542,7 @@ async function sySync(){
   return klaar;
 }
 function syPlan(ms){ if(!SY.url) return; clearTimeout(syTimer); syTimer = setTimeout(sySync, ms); }
-function syGewijzigd(){ if(syStil || !SY.url) return; syVuil = true; syPlan(20000); }
+function syGewijzigd(){ if(syStil || !SY.url) return; syVuil = true; syPlan(6000); }
 addEventListener('online', ()=>syPlan(800));
 document.addEventListener('visibilitychange', ()=>{ if(!SY.url) return; if(document.visibilityState==='visible') syPlan(200); else if(syVuil) sySync(); });
 
@@ -3560,7 +3604,10 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   // anders herlaadt de allereerste bezoeker onnodig.
   let herladen = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (had && !herladen) { herladen = true; location.reload(); }
+    if (!had || herladen) return;
+    herladen = true;
+    const nu = () => { if (syInSessie() || syBezig) return setTimeout(nu, 2000); save(true); location.reload(); };
+    nu();
   });
 }
 </script>
