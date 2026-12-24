@@ -1321,6 +1321,7 @@ function ga(naam, arg){
   V[naam].render(main, nav, arg);
   [...tabs.children].forEach(b=>b.classList.toggle('on', b.dataset.v===naam));
   main.scrollTop=0;
+  syBalk();
   if(syVuil && !(V[naam]&&V[naam].vol)) syPlan(600);
 }
 function navBar(nav, {titel, links, rechts, terug}){
@@ -3377,7 +3378,7 @@ const SY_SET = ['nieuwKanji','nieuwWoord','streng','furi','gkFocus','conjTot'];
 const KVELD = ['st','ef','ivl','stap','due','reps','lapses','lvl','ok','eerste'];
 let SY = {}, syBezig = false, syVuil = false, syEerst = true, syTimer = null, syStil = false;
 function syLoad(){ try{ SY = JSON.parse(localStorage.getItem(SY_KEY) || '{}') || {}; }catch(e){ SY = {}; } }
-function syBewaar(){ try{ localStorage.setItem(SY_KEY, JSON.stringify(SY)); }catch(e){} }
+function syBewaar(){ try{ localStorage.setItem(SY_KEY, JSON.stringify(SY)); opslagStand('sy', true); }catch(e){ opslagStand('sy', false); } }
 const nSleutel = n => n.type==='kanji' ? 'k'+n.c : 'w'+n.jp+'|'+(n.kana||'');
 
 let _syBron = null;
@@ -3512,7 +3513,7 @@ async function syPost(body){
 }
 async function sySync(){
   if(!SY.url || !SY.sec || syBezig) return false;
-  if(navigator.onLine===false){ syVuil = true; return false; }
+  if(navigator.onLine===false){ syVuil = true; syBalk(); return false; }
   // Net geopend: wat hier staat kan ouder zijn dan wat er het laatst verstuurd is. Dus vergelijken.
   if(syEerst) syVuil = true;
   syBezig = true; let klaar = false, anders = false;
@@ -3535,15 +3536,32 @@ async function sySync(){
     }
     if(klaar){ SY.at = Date.now(); SY.fout = ''; syEerst = false; }
   }catch(e){ SY.fout = String(e.message||e)==='code' ? 'the code is no longer valid' : String(e.message||e); }
-  syBezig = false; if(SY.url) syBewaar();
+  syBezig = false; if(SY.url) syBewaar(); syBalk();
   if(syVuil && klaar) syPlan(20000);
   if(anders && !syInSessie() && ['home','km','kmV','voortgang','decks'].includes(huidig)) ga(huidig);
   if(huidig==='sync' && !document.activeElement.matches('input')) ga('sync');
   return klaar;
 }
+// Bovenaan de startschermen: is dit apparaat niet gekoppeld of lukt het synchroniseren niet,
+// dan staat dat er. Loopt alles, dan staat er niets.
+function syBalk(){
+  const oud = document.getElementById('sybalk'); if(oud) oud.remove();
+  if(!['home','km','kmV','decks','voortgang'].includes(huidig)) return;
+  let kop = '', uitleg = '', rood = true;
+  if(!SY.url){ kop = 'This device is not connected'; uitleg = 'Progress stays on this device. Tap to connect.'; }
+  else if(navigator.onLine===false){ rood = false; kop = 'No internet'; uitleg = 'Keep practising. It syncs when you’re back online.'; }
+  else if(SY.fout){ kop = 'Not syncing right now';
+    uitleg = (/code/.test(SY.fout) ? 'The sync code no longer works.' : SY.at ? 'Last synced '+new Date(SY.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.' : 'It hasn’t worked yet.')+' Tap to check.'; }
+  if(!kop) return;
+  const b = el(`<button id="sybalk" class="item" style="width:100%;margin-bottom:12px;padding:11px 14px;border:0;border-radius:14px;background:${rood?'var(--shu-soft)':'var(--line2)'}">
+    <div class="m"><b${rood?' style="color:var(--shu)"':''}>${kop}</b><span>${uitleg}</span></div><div class="go">›</div></button>`);
+  b.onclick = ()=>ga('sync');
+  const m = document.getElementById('main'); m.insertBefore(b, m.firstChild);
+}
 function syPlan(ms){ if(!SY.url) return; clearTimeout(syTimer); syTimer = setTimeout(sySync, ms); }
 function syGewijzigd(){ if(syStil || !SY.url) return; syVuil = true; syPlan(6000); }
-addEventListener('online', ()=>syPlan(800));
+addEventListener('online', ()=>{ syBalk(); syPlan(800); });
+addEventListener('offline', ()=>syBalk());
 document.addEventListener('visibilitychange', ()=>{ if(!SY.url) return; if(document.visibilityState==='visible') syPlan(200); else if(syVuil) sySync(); });
 
 async function syKoppel(tekst){
