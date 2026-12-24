@@ -241,6 +241,11 @@ textarea{resize:vertical;min-height:120px;font-family:ui-monospace,Menlo,monospa
 .kmdoel{color:var(--shu);font-weight:700;border-bottom:2px solid var(--shu-soft)}
 .kmen{margin-top:10px;font-size:12px;font-weight:650;color:var(--muted);background:#F3EFE8;border-radius:9px;padding:6px 12px}
 .kmentx{margin-top:10px;font-size:13.5px;color:var(--muted);text-align:center;line-height:1.45}
+/* klaar met schrijven: echte kanji links, eigen tekening rechts */
+.padwrap.naast{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.naast .nl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:center}
+.naast .sbar{grid-column:1/-1;margin-top:4px}
+
 /* ================= TABLET (iPad mini: 744 × 1133 en 1133 × 744) =================
    Alles hieronder geldt alleen op een scherm waarvan de korte kant minstens 600px is.
    De telefoon houdt zijn eigen opmaak. */
@@ -254,11 +259,13 @@ textarea{resize:vertical;min-height:120px;font-family:ui-monospace,Menlo,monospa
   #main.wvak{display:grid;gap:0 28px;grid-auto-rows:max-content;align-content:start;justify-content:center}
   #main.wvak rect{stroke:none}
   #main.wvak line[stroke="#F4F0E8"]{stroke:#E4DCCF;stroke-width:.6}
-  #main.wvak #pad [stroke-width="3.6"]{stroke-width:2.9}
   #main.wvak .wblok{display:block;min-width:0}
   #main.wvak .rvtop{grid-column:1/-1;grid-row:1}
   #main.wvak .rvtop .c{font-size:14px}
-  #main.wvak .padwrap{width:var(--pad);padding:0;border-radius:18px;overflow:hidden;align-self:start}
+  #main.wvak .padwrap{width:var(--pad);padding:0;border-radius:18px;overflow:hidden;align-self:start;justify-self:center}
+  #main.wvak .naast{gap:0;overflow:hidden;align-content:space-between}
+  #main.wvak .naast .nl{font-size:12px;padding:12px 0 0}
+  #main.wvak .naast #pad{border-left:1px solid var(--line)}
   #main.wvak .sbar{margin:0;padding:10px 14px 12px}
   #main.wvak .wkop .bet{font-size:30px!important;line-height:1.2}
   #main.wvak .wkop .lez{font-size:20px!important;margin-top:4px}
@@ -269,17 +276,21 @@ textarea{resize:vertical;min-height:120px;font-family:ui-monospace,Menlo,monospa
 }
 /* staand: één kolom */
 @media(min-width:600px) and (min-height:600px) and (orientation:portrait){
-  #main.wvak{grid-template-columns:var(--pad)}
-  #main.wvak .wkop{margin:6px 0 14px}
-  #main.wvak{--pad:min(calc(100vw - 120px),calc(var(--vh,100vh) - 620px))}
+  #main.wvak{grid-template-columns:var(--kol)}
+  #main.wvak .wkop{margin:30px 0 36px}
+  /* het schrijfvlak is driekwart van de kolom waar tekst en knoppen in staan */
+  #main.wvak{--kol:min(calc(100vw - 120px),calc(var(--vh,100vh) - 620px));--pad:calc(var(--kol)*.75)}
+  /* de marge vult aan tot de hoogte van het schrijfvlak, zodat de knoppen niet verspringen */
+  #main.wvak .naast{width:calc(var(--pad)*1.3);margin:calc(var(--pad)*.175 - 13px) 0}
 }
 /* liggend: tekst links, schrijven rechts, zodat je hand de tekst niet bedekt */
 @media(min-width:600px) and (min-height:600px) and (orientation:landscape){
   #main.wvak{grid-template-columns:minmax(0,340px) var(--pad);grid-template-rows:max-content max-content 1fr;
-    --pad:min(calc(100vw - 424px),calc(var(--vh,100vh) - 150px))}
+    --pad:calc(min(calc(100vw - 424px),calc(var(--vh,100vh) - 150px))*.75)}
   #main.wvak .wkop{grid-column:1;grid-row:2;text-align:left;margin-top:14px}
   #main.wvak .wkop>div{text-align:left!important}
-  #main.wvak .padwrap{grid-column:2;grid-row:2/4}
+  #main.wvak .padwrap{grid-column:2;grid-row:2/4;margin-top:46px}
+  #main.wvak .naast{justify-self:start;width:calc((100vw - 424px + var(--pad))*.375)}
   #main.wvak .wonder{grid-column:1;grid-row:3}
 }
 /* woorden uit de eigen lijst met een gat op de plek van de kanji */
@@ -1003,11 +1014,13 @@ function keurStreek(ruw, refs, idx){
 const MID = 54.5;
 // Legt de geschreven streken U over de voorbeeldstreken R. Schuiven is goedkoop, rekken
 // duurder: anders wordt met één streek op het vlak een korte streep even goed als een lange.
-function pasOver(U, R){
+// `voor` is een grove maat vooraf (zie grof): klein schrijven kost dan niets.
+function pasOver(U, R, voor){
+  const G = voor || {s:1, u:[0,0], r:[0,0]};
   const as = i => {
     let n=0, sx=0, sy=0, sxx=0, sxy=0;
     for(let k=0;k<U.length;k++) for(let p=0;p<NPT;p++){
-      const x=U[k][p][i]-MID, y=R[k][p][i]-MID; n++; sx+=x; sy+=y; sxx+=x*x; sxy+=x*y;
+      const x=(U[k][p][i]-MID-G.u[i])*G.s+G.r[i], y=R[k][p][i]-MID; n++; sx+=x; sy+=y; sxx+=x*x; sxy+=x*y;
     }
     const la=9000, lb=1.4;                                  // (a-1)² en b²
     const A=sxx+la, B=sx, C=n+lb, P=sxy+la, Q=sy, det=A*C-B*B;
@@ -1015,56 +1028,75 @@ function pasOver(U, R){
     return {a, b, straf: la*(a-1)*(a-1)+lb*b*b};
   };
   const x=as(0), y=as(1);
-  return {ax:x.a, bx:x.b, ay:y.a, by:y.b, straf:x.straf+y.straf};
+  return {ax:x.a*G.s, bx:x.b+x.a*(G.r[0]-G.u[0]*G.s), ay:y.a*G.s, by:y.b+y.a*(G.r[1]-G.u[1]*G.s), straf:x.straf+y.straf};
+}
+// Hoeveel groter of kleiner, en waar, is dit geschreven dan het voorbeeld? Op lengte en midden.
+function grof(U, R){
+  let lu=0, lr=0; const u=[0,0], r=[0,0], n=U.length*NPT;
+  U.forEach((x,k)=>{ lu+=lengte(x); lr+=lengte(R[k]); for(let p=0;p<NPT;p++) for(let i=0;i<2;i++){ u[i]+=(x[p][i]-MID)/n; r[i]+=(R[k][p][i]-MID)/n; } });
+  return {s:Math.min(4, Math.max(.6, lr/Math.max(1,lu))), u, r};
 }
 const legOp = (T,p) => [(p[0]-MID)*T.ax+T.bx+MID, (p[1]-MID)*T.ay+T.by+MID];
 const legTerug = (T,p) => [(p[0]-MID-T.bx)/T.ax+MID, (p[1]-MID-T.by)/T.ay+MID];
 const lengte = p => { let s=0; for(let i=1;i<p.length;i++) s+=afst(p[i-1],p[i]); return s; };
 // hoe goed past de rij streken U op de rij R? klein is goed
-function pasvorm(U, R){
-  const T = pasOver(U,R); let som=T.straf, laatste=0;
+function pasvorm(U, R, voor){
+  const T = pasOver(U,R,voor); let som=T.straf, laatste=0;
   U.forEach((u,k)=>{ let d=0; for(let p=0;p<NPT;p++){ const q=legOp(T,u[p]), e=(q[0]-R[k][p][0])**2+(q[1]-R[k][p][1])**2; som+=e; d+=Math.sqrt(e); } laatste=d/NPT; });
   return {T, e:Math.sqrt(som/NPT), laatste};
 }
 const STRENG_VRIJ = [{m:0.8}, {m:1}, {m:1.25}];
 // keurt één streek; `eerder` = de al goedgekeurde streken, zoals ze geschreven zijn
+// Hoe groot iemand schrijft blijkt pas na een paar streken. Daarom tellen drie uitgangspunten:
+// zo groot als het voorbeeld, zo groot als wat er al staat, en in het begin ook zo groot als
+// alles samen met de nieuwe streek.
+// Klopt de streek volgens een ervan, dan is hij goed. Alleen een verkeerde richting of volgorde
+// telt altijd: die ligt niet aan hoe groot je schrijft.
 function keurVrij(ruw, refs, idx, eerder){
   const u = herbemonster(ruw);
   if(!u) return {ok:false, stil:true};
+  const R = refs.map(r=>r.pts), voor = R.slice(0,idx), mt = [null];
+  if(idx) mt.push(grof(eerder, voor));
+  if(idx ? idx<3 : u.len > refs[0].len*.2) mt.push(grof(eerder.concat([u.pts]), voor.concat([R[idx]])));
+  const os = mt.map(G=>keurMaat(u, refs, idx, eerder, G));
+  const fout = os.find(o=>o.ic==='←') || (idx && os.slice(1).find(o=>o.ic==='⟲')); if(fout) return fout;
+  return os.find(o=>o.ok) || os.reduce((a,b)=>b.e<a.e?b:a);
+}
+function keurMaat(u, refs, idx, eerder, G){
   const M = (STRENG_VRIJ[S.set.streng] || STRENG_VRIJ[1]).m;
   const R = refs.map(r=>r.pts), voor = R.slice(0,idx), U = eerder.concat([u.pts]);
-  const P = pasvorm(U, voor.concat([R[idx]])), ref = refs[idx];
+  const P = pasvorm(U, voor.concat([R[idx]]), G), e = P.e, ref = refs[idx];
   const tol = Math.min(20, Math.max(10, 7 + ref.len*0.17)) * M;
   const nu = u.pts.map(p=>legOp(P.T,p));
-  const om = pasvorm(eerder.concat([u.pts.slice().reverse()]), voor.concat([R[idx]]));
+  const om = pasvorm(eerder.concat([u.pts.slice().reverse()]), voor.concat([R[idx]]), G);
   if(ref.len>11 && om.e < P.e*0.62 && om.laatste < tol)
-    return {ok:false, ic:'←', msg:`<b>Stroke ${idx+1} — wrong direction.</b> Follow the arrow.`};
+    return {ok:false, e, ic:'←', msg:`<b>Stroke ${idx+1} — wrong direction.</b> Follow the arrow.`};
   // lijkt hij duidelijk meer op een streek die later komt?
   let best=idx, bestE=P.e;
-  for(let j=idx+1;j<R.length;j++){ const q=pasvorm(U, voor.concat([R[j]])); if(q.e<bestE){ bestE=q.e; best=j; } }
+  for(let j=idx+1;j<R.length;j++){ const q=pasvorm(U, voor.concat([R[j]]), G); if(q.e<bestE){ bestE=q.e; best=j; } }
   if(best!==idx && P.e-bestE > 4.5*M && bestE < P.e*0.6)
-    return {ok:false, ic:'⟲', msg:`<b>That's stroke ${best+1}.</b> Stroke ${idx+1} comes now.`};
+    return {ok:false, e, ic:'⟲', msg:`<b>That's stroke ${best+1}.</b> Stroke ${idx+1} comes now.`};
   // plaats ten opzichte van wat er al staat; bij de tweede streek is dat nog te weinig houvast
   if(idx>1){
-    const V0 = pasOver(eerder, voor), z = a => a.reduce((s,p)=>[s[0]+p[0]/NPT,s[1]+p[1]/NPT],[0,0]);
+    const V0 = pasOver(eerder, voor, G), z = a => a.reduce((s,p)=>[s[0]+p[0]/NPT,s[1]+p[1]/NPT],[0,0]);
     if(afst(z(u.pts.map(p=>legOp(V0,p))), z(ref.pts)) > 22*M && P.laatste > tol*0.45)
-      return {ok:false, ic:'◉', msg:`<b>Stroke ${idx+1} sits in the wrong place</b> compared with the rest.`};
+      return {ok:false, e, ic:'◉', msg:`<b>Stroke ${idx+1} sits in the wrong place</b> compared with the rest.`};
   }
   const spr = p => afst(p[0],p[NPT-1]), maat = lengte(nu)/ref.len;
   if(ref.len>16 && maat < 0.52/M && P.laatste > tol*0.3)
-    return {ok:false, ic:'⇢', msg:`<b>Stroke ${idx+1} is too short.</b> Carry it through further.`};
+    return {ok:false, e, ic:'⇢', msg:`<b>Stroke ${idx+1} is too short.</b> Carry it through further.`};
   if(P.laatste > tol){
     // de vorm klopt maar hij staat op de verkeerde plek ten opzichte van de rest, of de vorm klopt niet
     const z = a => { let x=0,y=0; a.forEach(p=>{x+=p[0];y+=p[1]}); return [x/NPT,y/NPT]; }, zu=z(nu), zr=z(ref.pts);
     const vorm = gemAfst(nu.map(p=>[p[0]-zu[0]+zr[0],p[1]-zu[1]+zr[1]]), ref.pts);
     return vorm < tol*0.6
-      ? {ok:false, ic:'◉', msg:`<b>Stroke ${idx+1} sits in the wrong place</b> compared with the rest.`}
-      : {ok:false, ic:'✕', msg:`<b>Stroke ${idx+1} has a different shape.</b>`};
+      ? {ok:false, e, ic:'◉', msg:`<b>Stroke ${idx+1} sits in the wrong place</b> compared with the rest.`}
+      : {ok:false, e, ic:'✕', msg:`<b>Stroke ${idx+1} has a different shape.</b>`};
   }
   // haken en bochten: een kromme streek mag geen rechte lijn worden
   const krom = p => spr(p)/Math.max(1,lengte(p));
   if(krom(ref.pts) < 0.75 && krom(nu) > 0.93)
-    return {ok:false, ic:'⌒', msg:`<b>Stroke ${idx+1} cuts a corner.</b> Follow the curve.`};
+    return {ok:false, e, ic:'⌒', msg:`<b>Stroke ${idx+1} cuts a corner.</b> Follow the curve.`};
   return {ok:true, pts:u.pts, net: P.laatste < tol*0.4};
 }
 
@@ -1093,14 +1125,14 @@ function leestAls(U, c){
   if(!_vormen[n]) _vormen[n] = Object.keys(DATA.strokes).filter(k=>DATA.strokes[k].length===n)
     .map(k=>[k, DATA.strokes[k].map(padPunten)]).filter(k=>k[1].every(Boolean));
   const eigen = _vormen[n].find(k=>k[0]===c); if(!eigen) return null;
-  const e0 = pasvorm(U, eigen[1]).e;
+  const e0 = pasvorm(U, eigen[1], grof(U, eigen[1])).e;
   let best = null, e = e0;
-  _vormen[n].forEach(k=>{ if(k[0]===c) return; const q = pasvorm(U, k[1]).e; if(q<e){ e=q; best=k[0]; } });
+  _vormen[n].forEach(k=>{ if(k[0]===c) return; const q = pasvorm(U, k[1], grof(U, k[1])).e; if(q<e){ e=q; best=k[0]; } });
   return best && e < e0*0.78 && e0-e > 1.2*Math.sqrt(n) ? best : null;
 }
 // Aanwijzing en voorbeeld schuiven mee naar waar en hoe groot de kanji geschreven is.
 const matrixTerug = T => `matrix(${1/T.ax} 0 0 ${1/T.ay} ${MID-(MID+T.bx)/T.ax} ${MID-(MID+T.by)/T.ay})`;
-const pasBijRefs = (eerder, refs) => pasOver(eerder, refs.slice(0,eerder.length).map(r=>r.pts));
+const pasBijRefs = (eerder, refs) => { const R = refs.slice(0,eerder.length).map(r=>r.pts); return pasOver(eerder, R, eerder.length ? grof(eerder,R) : null); };
 
 /* ---------------- helpers ---------------- */
 const el = (h)=>{ const d=document.createElement('div'); d.innerHTML=h.trim(); return d.firstChild; };
@@ -1691,6 +1723,86 @@ V.kmean = { vol:true, render(m, nav, c){
       ${zinBlok(n)}</div>`), m, c);
 }};
 
+/* ---------------- de pen ----------------
+   Eén vaste pen: donkerblauw. Dit gaat alleen over hoe de lijn eruitziet: het nakijken
+   krijgt de punten van penVak en weet niets van de inkt.
+   De lijn volgt de hand: snel schrijven maakt hem dunner, langzaam en hard drukken dikker, en
+   een streek die in volle vaart wordt opgetild loopt uit in een punt (harai), terwijl een
+   streek die eerst stilvalt rond eindigt (tome).
+   traag/snel = breedte bij stilstaan en bij volle vaart, druk = hoeveel de druk meetelt,
+   aanzet = hoeveel dunner hij begint, uit = hoe lang de punt aan het eind is. */
+const PEN = {kleur:'#1D3B7A', breedte:3.6, traag:1.34, snel:.58, druk:.55, aanzet:.15, uit:9};
+const vloei = x => { x = Math.min(1, Math.max(0,x)); return x*x*(3-2*x); };
+// v in vakeenheden (109 breed) per milliseconde: .03 is heel rustig, .4 een snelle haal
+const vaart = v => vloei((v-.02)/.33);
+function puntBreedte(basis, v, d){
+  const b = basis*(PEN.traag+(PEN.snel-PEN.traag)*vaart(v));
+  return d ? b*(1-PEN.druk*.55 + PEN.druk*1.25*Math.sqrt(Math.min(1, Math.max(0,d)))) : b;
+}
+/* Eén streek als gevuld vlak: de linkerkant heen, de rechterkant terug, met een rondje op
+   beide uiteinden en in elke bocht. Alles draait dezelfde kant op, zodat overlap geen gaten
+   geeft. Tussen de meetpunten loopt een kromme, zodat ook een snelle haal rond blijft. */
+function maakInkt(){
+  const G = PEN, basis = PEN.breedte, kn = [];              // knopen: [x, y, halve breedte, afgelegde weg]
+  let n = 0, f0 = null, m0 = null, v = -1, w = 0, tip = null, af = null;
+  const mid = (a,b) => [(a[0]+b[0])/2, (a[1]+b[1])/2];
+  const knoop = (p,doel) => { const l = kn[kn.length-1], ds = l ? afst(l,p) : 0; if(l && ds<.05) return;
+    w += (doel-w)*(1-Math.exp(-ds/3)); kn.push([p[0],p[1],w,(l?l[3]:0)+ds]); };
+  const c = x => x.toFixed(2);
+  // eerst r afronden en dan pas verdubbelen, anders past de halve cirkel niet en komt er een bobbel
+  const rond = (p,x) => { const r = Math.round(x*100)/100; return `M${c(p[0]-r)} ${c(p[1])}a${c(r)} ${c(r)} 0 1 1 ${c(2*r)} 0a${c(r)} ${c(r)} 0 1 1 ${c(-2*r)} 0z`; };
+  const snelheid = (P,i,nu) => {                   // over minstens 14 ms, anders springt hij
+    const T = P.tijd; if(!T || !i) return .13;
+    let j = i, weg = 0; while(j>0 && nu-T[j]<14){ weg += afst(P[j],P[j-1]); j--; }
+    return nu>T[j] ? weg/(nu-T[j]) : .13; };
+  return {
+    voeg(P){
+      for(; n<P.length; n++){
+        const p = P[n], nu = P.tijd ? P.tijd[n] : 0, s = snelheid(P,n,nu);
+        v = n<2 || v<0 ? s : v+(s-v)*(P.tijd ? 1-Math.exp(-Math.max(2,nu-P.tijd[n-1])/22) : 1);
+        const doel = puntBreedte(basis, v, P.druk && P.druk[n])/2; tip = p;
+        if(!f0){ f0 = m0 = p; w = doel; knoop(p,doel); continue; }
+        if(n===1) w = kn[0][2] = doel;                        // bij het eerste punt is er nog geen snelheid
+        // kleine stapjes sterker gladstrijken: daar telt het trillen en het afronden op hele pixels het zwaarst
+        const g = 1-Math.exp(-afst(f0,p)/1.1), f1 = [f0[0]+(p[0]-f0[0])*g, f0[1]+(p[1]-f0[1])*g], m1 = mid(f0,f1), L = afst(m0,f0)+afst(f0,m1);
+        for(let k=1, N=Math.max(1,Math.ceil(L/.7)); k<=N; k++){ const t = k/N, u = 1-t;
+          knoop([u*u*m0[0]+2*u*t*f0[0]+t*t*m1[0], u*u*m0[1]+2*u*t*f0[1]+t*t*m1[1]], doel); }
+        f0 = f1; m0 = m1;
+      }
+      return this; },
+    // de pen gaat omhoog: was hij nog in beweging, dan loopt de streek uit in een punt
+    klaar(P){ const T = P.tijd, i = P.length-1;
+      af = T && i>1 && G.uit ? G.uit*vaart((P.eind||T[i])-T[i] > 45 ? 0 : v)*1.15 : 0; return this; },
+    pad(){
+      let K = kn.slice(); const l = K[K.length-1], ds = afst(l,tip); if(ds>.05) K.push([tip[0],tip[1],w,l[3]+ds]);
+      if(K.length>2) K[0] = [K[0][0],K[0][1],K[Math.min(3,K.length-1)][2],0];   // het eerste punt kent nog geen snelheid
+      // plaats en dikte nog drie keer middelen met de buren; begin en eind blijven waar ze zijn
+      for(let k=0;k<3;k++) K = K.map((p,i)=>i && i<K.length-1 ? [0,1,2].map(j=>(K[i-1][j]+2*p[j]+K[i+1][j])/4).concat(p[3]) : p);
+      const eind = K[K.length-1][3], lang = Math.min(af||0, eind*.6), uit = lang>3*w ? lang : 0;   // een korte punt op een dikke lijn wordt een hap
+      const r = K.map(k=>{ let x = k[2];
+        if(G.aanzet) x *= 1-G.aanzet+G.aanzet*vloei(k[3]/(5*basis));
+        if(uit) x *= Math.pow(Math.min(1,(eind-k[3])/uit),.8);
+        return Math.max(.08,x); });
+      if(K.length<2) return rond(K[0],r[0]);
+      let d = rond(K[0],r[0]) + rond(K[K.length-1],r[K.length-1]), h = null; const A = [], B = [];
+      const zij = (k,q,x) => c(k[0]+q[0]*x)+' '+c(k[1]+q[1]*x);
+      for(let i=1;i<K.length;i++){
+        const a = K[i-1], b = K[i], q = afst(a,b)||1e-6, g = [(b[1]-a[1])/q, -(b[0]-a[0])/q];
+        if(!h || h[0]*g[0]+h[1]*g[1] < .9){        // begin of scherpe hoek
+          if(h){ d += rond(a,r[i-1]); A.push(zij(a,h,r[i-1])); B.push(zij(a,h,-r[i-1])); }
+          A.push(zij(a,g,r[i-1])); B.push(zij(a,g,-r[i-1]));
+        } else { const s = Math.hypot(h[0]+g[0],h[1]+g[1]), e = [(h[0]+g[0])/s,(h[1]+g[1])/s]; A.push(zij(a,e,r[i-1])); B.push(zij(a,e,-r[i-1])); }
+        h = g;
+      }
+      const z = K.length-1; A.push(zij(K[z],h,r[z])); B.push(zij(K[z],h,-r[z]));
+      return d + 'M' + A.concat(B.reverse()).join('L') + 'z'; } };
+}
+const inktSvg = i => `<path class="inkt" d="${i.pad()}" fill="${PEN.kleur}"/>`;
+/* De inkt van een goedgekeurde streek hoort bij de punten die het nakijken bewaart. */
+const inktVan = new WeakMap(); let laatsteInkt = null;
+const metInkt = pts => { if(laatsteInkt) inktVan.set(pts, laatsteInkt); return pts; };
+const streekSvg = pts => inktSvg(inktVan.get(pts) || maakInkt().voeg(pts));
+
 /* ---------------- pen en vinger ----------------
    Eén plek voor alle tekenvlakken. Zodra er in deze sessie met een Pencil is geschreven
    tellen vingers en handpalm op het vlak niet meer mee; zonder Pencil werkt de vinger
@@ -1700,6 +1812,8 @@ function penVak(pad, {mag, live, af, zweef}){
   let id = null, soort = '', punten = null;
   const plek = e => { const r=pad.getBoundingClientRect(); return [(e.clientX-r.left)/r.width*109, (e.clientY-r.top)/r.height*109]; };
   const los = () => { const i=id; id=null; punten=null; try{ if(i!==null && pad.hasPointerCapture(i)) pad.releasePointerCapture(i); }catch(_){} };
+  // druk van de Pencil, alleen voor hoe de lijn eruitziet; ze staan los van de punten zelf
+  const druk = e => e.pointerType==='pen' ? e.pressure||0 : null;
   pad.addEventListener('touchstart', e=>e.preventDefault(), {passive:false});
   pad.addEventListener('pointerdown', e=>{
     const pen = e.pointerType==='pen';
@@ -1707,7 +1821,7 @@ function penVak(pad, {mag, live, af, zweef}){
     if(e.pointerType==='touch' && penGezien) return;          // handpalm of vinger naast de pen
     if(id!==null){ if(!(pen && soort==='touch')) return; los(); }   // de palm lag er eerder dan de pen
     if(e.button>0 || !mag()) return;
-    id = e.pointerId; soort = e.pointerType; punten = [plek(e)];
+    id = e.pointerId; soort = e.pointerType; punten = [plek(e)]; punten.druk = [druk(e)]; punten.tijd = [e.timeStamp];
     try{ pad.setPointerCapture(id); }catch(_){}
     if(zweef) zweef(null);
     live(punten);
@@ -1717,33 +1831,45 @@ function penVak(pad, {mag, live, af, zweef}){
     if(e.pointerId!==id) return;
     // de Pencil meet vaker dan het scherm ververst; de tussenpunten maken de lijn vloeiend
     const alle = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-    (alle.length?alle:[e]).forEach(x=>{ const p=plek(x); if(afst(p,punten[punten.length-1])>0.35) punten.push(p); });
+    (alle.length?alle:[e]).forEach(x=>{ const p=plek(x); if(afst(p,punten[punten.length-1])>0.35){ punten.push(p); punten.druk.push(druk(x)); punten.tijd.push(x.timeStamp||e.timeStamp); } });
     live(punten);
   });
-  pad.addEventListener('pointerup', e=>{ if(e.pointerId!==id) return; const p=punten; los(); af(p); });
+  pad.addEventListener('pointerup', e=>{ if(e.pointerId!==id) return; const p=punten; p.eind=e.timeStamp; los(); af(p); });
   pad.addEventListener('pointercancel', e=>{ if(e.pointerId!==id) return; los(); live(null); });
   pad.addEventListener('pointerleave', ()=>{ if(zweef) zweef(null); });
 }
-const puntRij = p => p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
 // De lijn die nu geschreven wordt, en het puntje waar de zwevende Pencil zou landen.
 // Tijdens het schrijven verandert alleen die ene lijn; de rest van het vlak blijft staan.
 function schrijfVak(pad, mag, keur){
-  let lijn = null, punt = null;
+  let lijn = null, punt = null, inkt = null;
   const svg = (soort, attr) => { const x=document.createElementNS(NS,soort); Object.entries(attr).forEach(([k,v])=>x.setAttribute(k,v)); pad.appendChild(x); return x; };
   const weg = () => { if(lijn) lijn.remove(); lijn = null; };
   penVak(pad, { mag,
     live: p=>{
       if(!p){ weg(); return; }
-      if(!lijn || !lijn.isConnected) lijn = svg('polyline', {fill:'none',stroke:'#1A1917','stroke-width':'3.6','stroke-linecap':'round','stroke-linejoin':'round',opacity:'.85'});
-      lijn.setAttribute('points', puntRij(p.length>1 ? p : [p[0],p[0]]));
+      if(p.length===1 || !inkt){ weg(); inkt = maakInkt(); }
+      if(!lijn || !lijn.isConnected) lijn = svg('path', {class:'inkt', fill:PEN.kleur});
+      lijn.setAttribute('d', inkt.voeg(p).pad());
     },
-    af: p=>{ weg(); keur(p); },
+    af: p=>{ weg(); laatsteInkt = inkt && inkt.klaar(p); inkt = null; keur(p); },
     zweef: p=>{
       if(!p){ if(punt) punt.remove(); punt=null; return; }
-      if(!punt || !punt.isConnected) punt = svg('circle', {r:'1.8',fill:'#1A1917',opacity:'.28'});
+      if(!punt || !punt.isConnected) punt = svg('circle', {r:'1.8',fill:PEN.kleur,opacity:'.28'});
       punt.setAttribute('cx',p[0]); punt.setAttribute('cy',p[1]);
     }
   });
+}
+/* Als de kanji af is: de echte links, de eigen tekening rechts, even groot. */
+const LEEGVAK = '<rect x="0.5" y="0.5" width="108" height="108" rx="7" fill="#fff" stroke="#EFEAE2"/>'
+  + '<line x1="54.5" y1="5" x2="54.5" y2="104" stroke="#F4F0E8" stroke-width="1" stroke-dasharray="3 3"/>'
+  + '<line x1="5" y1="54.5" x2="104" y2="54.5" stroke="#F4F0E8" stroke-width="1" stroke-dasharray="3 3"/>';
+function naastElkaar(wrap, refs){
+  if(wrap.classList.contains('naast')) return;
+  wrap.classList.add('naast');
+  wrap.insertBefore(el('<div class="nl">Correct</div>'), wrap.firstChild);
+  wrap.insertBefore(el('<div class="nl">Yours</div>'), wrap.querySelector('#pad'));
+  wrap.insertBefore(el(`<svg class="echt" viewBox="0 0 109 109" role="img" aria-label="The correct kanji">${LEEGVAK}${refs.map(r=>
+    `<path d="${r.d}" fill="none" stroke="#1A1917" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>`), wrap.querySelector('#pad'));
 }
 /* alleen op de tablet: woorden uit je eigen lijst waar deze kanji in zit, met een gat op zijn plek */
 function woordenBlok(c, ex){
@@ -1788,7 +1914,7 @@ V.kwrite = { vol:true, render(m, nav, c){
       + '<line x1="54.5" y1="5" x2="54.5" y2="104" stroke="#F4F0E8" stroke-width="1" stroke-dasharray="3 3"/>'
       + '<line x1="5" y1="54.5" x2="104" y2="54.5" stroke="#F4F0E8" stroke-width="1" stroke-dasharray="3 3"/>';
     if(niveau===1) refs.forEach((r,i)=>{ if(i>=si) s+=`<path d="${r.d}" fill="none" stroke="#E4DED4" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`; });
-    getekend.forEach(p=> s+=`<polyline points="${p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#1A1917" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+    getekend.forEach(p=> s+=streekSvg(p));
     if(niveau<=2 && si<refs.length && !anim){
       const T=pasBijRefs(getekend, refs), r=niveau===1 ? refs[si].pts : refs[si].pts.map(p=>legTerug(T,p)), a=r[0], b=r[Math.min(4,NPT-1)], z=r[NPT-1];
       const ang=Math.atan2(b[1]-a[1], b[0]-a[0]);
@@ -1814,12 +1940,13 @@ V.kwrite = { vol:true, render(m, nav, c){
       zeg('bad', r.ic, r.msg + (niveau!==oud? ` <span style="opacity:.75">Back to ${niveau===1?'tracing':'hints'}.</span>`:''));
       flits('err'); teken(); return;
     }
-    getekend.push(r.pts); si++; flits('ok');
+    getekend.push(metInkt(r.pts)); si++; flits('ok');
     if(si>=refs.length) af();
     else { zeg('good','✓', `${r.net?'Neat.':'Good.'} Now stroke ${si+1} of ${refs.length}.`); teken(); }
   }
   function af(){
     const lijkt = leestAls(getekend, n.c); if(lijkt) fouten++;
+    const trede = c.lvl||1, okVoor = c.ok||0;
     const grade = fouten===0 ? (niveau===3?3:2) : (fouten===1?1:0);
     if(!sess.vrij){                   // vrij oefenen verschuift de trace-trede niet
       if(fouten===0){ c.lvl=Math.min(3,(c.lvl||1)+1); c.ok=(c.ok||0)+1; }
@@ -1828,9 +1955,9 @@ V.kwrite = { vol:true, render(m, nav, c){
     zeg(lijkt?'bad':'good', lijkt?'✕':'✓', lijkt ? `<b>This reads as ${esc(lijkt)}, not ${esc(n.c)}.</b> Compare the lengths.` : fouten===0
       ? `<b>${n.c} — flawless.</b> ${c.lvl===3?'Next time blind.':`Next time at step ${c.lvl}.`}`
       : `<b>${n.c} done, ${fouten} ${fouten===1?'mistake':'mistakes'}.</b>`);
-    teken();
+    teken(); naastElkaar(wrap, refs);
     knoppen.remove();
-    gradeKnoppen(onder, c); toast.after(onder.querySelector('.grades')); if(woorden.open) woorden.open();
+    gradeKnoppen(onder, c, g=>{ if(g===0 && fouten===0){ c.lvl=Math.max(1,trede-1); c.ok=okVoor; } beoordeel(c,g); }); toast.after(onder.querySelector('.grades')); if(woorden.open) woorden.open();
     const g=m.querySelector('.grades');
     [...g.children].forEach((b,i)=>{ if(i===grade) b.style.outline='2px solid currentColor'; });
   }
@@ -2779,8 +2906,13 @@ function kmAlsGoed(v, res){
   if(res.eerste && !kmSess.vrij){ kmTerug(v.item.key, kmSess.mode, res.oud); kmOordeel(v.item.key, kmSess.mode, true); kmPlanSync(); }
   if(res.eerste){ kmSess.fout--; kmSess.goed++; }
   const i = kmSess.lijst.findIndex(x=>x.item.key===v.item.key && x.retry===v.retry+1);
-  if(i>=0) kmSess.lijst.splice(i,1);
-  kmSess.klaar++;
+  if(i>=0){ kmSess.lijst.splice(i,1); kmSess.klaar++; }     // na de laatste herhaling was hij al afgeteld
+}
+// "Count it as wrong": het omgekeerde, voor als de app een kanji ten onrechte goedkeurde.
+function kmAlsFout(v, res){
+  if(res.eerste && !kmSess.vrij){ kmTerug(v.item.key, kmSess.mode, res.oud); kmOordeel(v.item.key, kmSess.mode, false); kmPlanSync(); }
+  if(res.eerste){ kmSess.goed--; kmSess.fout++; }
+  if(v.retry < 3){ kmSess.lijst.splice(Math.min(kmSess.lijst.length, 3), 0, {item:v.item, retry:v.retry+1}); kmSess.klaar--; }
 }
 function kmKop(nav, titel){
   navBar(nav, {terug:'x', titel: kmSess.vrij ? titel+' · free' : titel, rechts:`${kmSess.klaar} / ${kmSess.totaal}`});
@@ -2881,8 +3013,7 @@ V.kmWrite = { vol:true, render(m, nav, v){
     let s = '<rect x="0.5" y="0.5" width="108" height="108" rx="7" fill="#fff" stroke="#EFEAE2"/>'
       + '<line x1="54.5" y1="5" x2="54.5" y2="104" stroke="#F4F0E8" stroke-width="1" stroke-dasharray="3 3"/>'
       + '<line x1="5" y1="54.5" x2="104" y2="54.5" stroke="#F4F0E8" stroke-width="1" stroke-dasharray="3 3"/>';
-    if(klaar) refs.forEach(r=> s+=`<path transform="${matrixTerug(pasBijRefs(getekend, refs))}" d="${r.d}" fill="none" stroke="#E4DED4" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`);
-    getekend.forEach(p=> s+=`<polyline points="${p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')}" fill="none" stroke="#1A1917" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+    getekend.forEach(p=> s+=streekSvg(p));
     // alleen de volgende streek, en alleen na een fout: waar hij begint en welke kant op
     if(hint && si<refs.length){
       const T=pasBijRefs(getekend, refs), r=refs[si].pts.map(p=>legTerug(T,p)), a=r[0], b=r[Math.min(4,NPT-1)], z=r[NPT-1];
@@ -2902,26 +3033,28 @@ V.kmWrite = { vol:true, render(m, nav, v){
     const r = keurVrij(ruw, refs, si, getekend);
     if(r.stil){ teken(); return; }
     if(!r.ok){ fouten++; hint=true; zeg('bad', r.ic, r.msg); flits('err'); teken(); return; }
-    getekend.push(r.pts); si++; hint=false; flits('ok');
+    getekend.push(metInkt(r.pts)); si++; hint=false; flits('ok');
     if(si>=refs.length) af();
     else { zeg('good','✓', `Stroke ${si} of ${refs.length}.`); teken(); }
   }
   function af(){
-    klaar = true; knoppen.remove();
+    klaar = true; knoppen.remove(); naastElkaar(wrap, refs);
     const lijkt = leestAls(getekend, it.c); if(lijkt) fouten++;
     const goed = fouten===0;
     const res = kmAntwoord(v, goed);
     teken();
     zeg(goed?'good':'bad', goed?'✓':'✕', goed
       ? `<b>${esc(it.c)} — recognised, no mistakes.</b>`
-      : lijkt ? `<b>This reads as ${esc(lijkt)}, not ${esc(it.c)}.</b> Compare the lengths with the grey example.`
+      : lijkt ? `<b>This reads as ${esc(lijkt)}, not ${esc(it.c)}.</b> Compare the lengths with the correct one.`
       : `<b>${esc(it.c)} — ${fouten} ${fouten===1?'mistake':'mistakes'}.</b> ${res.eerste&&!kmSess.vrij?'Two levels down; it comes back in this round.':'It comes back in this round.'}`);
     const rij = el('<div class="row" style="gap:7px;margin-top:9px"></div>');
-    if(!goed){
-      const ok = el('<button class="btn gh sm" style="flex:1">Count it as correct</button>');
-      ok.onclick=()=>{ kmAlsGoed(v, res); ok.remove(); zeg('good','✓', `<b>${esc(it.c)} counted as correct.</b>`); };
-      rij.appendChild(ok);
-    }
+    let telt = goed;                          // jouw oordeel gaat voor dat van de app; de knop wisselt heen en weer
+    const om = el('<button class="btn gh sm" style="flex:1"></button>');
+    const naam = () => om.textContent = telt ? 'Count it as wrong' : 'Count it as correct'; naam();
+    om.onclick=()=>{ telt = !telt; naam();
+      if(telt){ kmAlsGoed(v, res); zeg('good','✓', `<b>${esc(it.c)} counted as correct.</b>`); }
+      else { kmAlsFout(v, res); zeg('bad','✕', `<b>${esc(it.c)} counted as wrong.</b>${v.retry<3?' It comes back in this round.':''}`); } };
+    rij.appendChild(om);
     const nx = tik(el('<button class="btn sm" style="flex:1">Next</button>'), kmVolgende);
     rij.appendChild(nx); toast.after(rij); if(woorden.open) woorden.open();
   }
