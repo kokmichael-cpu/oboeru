@@ -242,7 +242,9 @@ textarea{resize:vertical;min-height:120px;font-family:ui-monospace,Menlo,monospa
 .kmen{margin-top:10px;font-size:12px;font-weight:650;color:var(--muted);background:#F3EFE8;border-radius:9px;padding:6px 12px}
 .kmentx{margin-top:10px;font-size:13.5px;color:var(--muted);text-align:center;line-height:1.45}
 /* klaar met schrijven: echte kanji links, eigen tekening rechts */
-.padwrap.naast{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.padwrap.naast{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
+/* zonder vaste breedte tekent Safari deze svg zo breed als het hele raster */
+.naast .echt{display:block;width:100%;min-width:0}
 .naast .nl{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);text-align:center}
 .naast .sbar{grid-column:1/-1;margin-top:4px}
 
@@ -1730,8 +1732,18 @@ V.kmean = { vol:true, render(m, nav, c){
    een streek die in volle vaart wordt opgetild loopt uit in een punt (harai), terwijl een
    streek die eerst stilvalt rond eindigt (tome).
    traag/snel = breedte bij stilstaan en bij volle vaart, druk = hoeveel de druk meetelt,
-   aanzet = hoeveel dunner hij begint, uit = hoe lang de punt aan het eind is. */
-const PEN = {kleur:'#1D3B7A', breedte:3.6, traag:1.34, snel:.58, druk:.55, aanzet:.15, uit:9};
+   aanzet = hoeveel dunner hij begint, uit = hoe lang de punt aan het eind is,
+   verloop = over welke afstand de dikte overloopt. */
+const PEN = {kleur:'#1D3B7A', breedte:3.6, traag:1.34, snel:.58, druk:.55, aanzet:.15, uit:13, verloop:4};
+const STAP = .8;
+// dezelfde lijn met knopen op gelijke afstand
+function gelijk(K){
+  const eind = K[K.length-1][3], n = Math.round(eind/STAP); if(K.length<3 || n<2) return K;
+  const uit = [K[0]]; let i = 1;
+  for(let k=1;k<n;k++){ const s = eind*k/n; while(K[i][3]<s) i++;
+    const a = K[i-1], b = K[i], t = (s-a[3])/((b[3]-a[3])||1); uit.push([0,1,2].map(j=>a[j]+(b[j]-a[j])*t).concat(s)); }
+  uit.push(K[K.length-1]); return uit;
+}
 const vloei = x => { x = Math.min(1, Math.max(0,x)); return x*x*(3-2*x); };
 // v in vakeenheden (109 breed) per milliseconde: .03 is heel rustig, .4 een snelle haal
 const vaart = v => vloei((v-.02)/.33);
@@ -1772,16 +1784,22 @@ function maakInkt(){
       return this; },
     // de pen gaat omhoog: was hij nog in beweging, dan loopt de streek uit in een punt
     klaar(P){ const T = P.tijd, i = P.length-1;
-      af = T && i>1 && G.uit ? G.uit*vaart((P.eind||T[i])-T[i] > 45 ? 0 : v)*1.15 : 0; return this; },
+      af = T && i>1 && G.uit && (P.eind||T[i])-T[i] <= 45 ? Math.min(1, vaart(v)*1.3) : 0; return this; },
     pad(){
       let K = kn.slice(); const l = K[K.length-1], ds = afst(l,tip); if(ds>.05) K.push([tip[0],tip[1],w,l[3]+ds]);
       if(K.length>2) K[0] = [K[0][0],K[0][1],K[Math.min(3,K.length-1)][2],0];   // het eerste punt kent nog geen snelheid
-      // plaats en dikte nog drie keer middelen met de buren; begin en eind blijven waar ze zijn
-      for(let k=0;k<3;k++) K = K.map((p,i)=>i && i<K.length-1 ? [0,1,2].map(j=>(K[i-1][j]+2*p[j]+K[i+1][j])/4).concat(p[3]) : p);
-      const eind = K[K.length-1][3], lang = Math.min(af||0, eind*.6), uit = lang>3*w ? lang : 0;   // een korte punt op een dikke lijn wordt een hap
-      const r = K.map(k=>{ let x = k[2];
+      K = gelijk(K);
+      // plaats middelen met de buren: Safari geeft hele pixels, dat geeft anders een kartelrand; de uiteinden blijven staan
+      for(let k=0;k<6;k++) K = K.map((p,i)=>i && i<K.length-1 ? [0,1].map(j=>(K[i-1][j]+2*p[j]+K[i+1][j])/4).concat(p[2],p[3]) : p);
+      // de dikte loopt over een veel langer stuk over dan de plaats, heen en terug zodat hij niet naijlt
+      const wd = K.map(k=>k[2]), g = 1-Math.exp(-STAP/G.verloop);
+      for(let k=0;k<2;k++){ for(let i=1;i<wd.length;i++) wd[i] = wd[i-1]+(wd[i]-wd[i-1])*g;
+        for(let i=wd.length-2;i>=0;i--) wd[i] = wd[i+1]+(wd[i]-wd[i+1])*g; }
+      const eind = K[K.length-1][3], uit = Math.min(G.uit, eind*.6);
+      const r = K.map((k,i)=>{ let x = wd[i];
         if(G.aanzet) x *= 1-G.aanzet+G.aanzet*vloei(k[3]/(5*basis));
-        if(uit) x *= Math.pow(Math.min(1,(eind-k[3])/uit),.8);
+        // begint onmerkbaar en wordt pas aan het eind spits; bij minder vaart blijft het einde ronder
+        if(af && uit) x *= 1-af*(1-Math.sin(Math.PI/2*Math.min(1,(eind-k[3])/uit)));
         return Math.max(.08,x); });
       if(K.length<2) return rond(K[0],r[0]);
       let d = rond(K[0],r[0]) + rond(K[K.length-1],r[K.length-1]), h = null; const A = [], B = [];
